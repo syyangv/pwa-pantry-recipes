@@ -21,7 +21,7 @@
  * the version injected into the HTML shell all derive from this constant, so
  * the served cache name and every reported version cannot drift. Bump on every
  * deploy. */
-const CACHE_VERSION = 'v0.7.7';
+const CACHE_VERSION = 'v0.7.8';
 const CACHE_NAME = `pwa-shell-${CACHE_VERSION}`;
 const API_CACHE_NAME = `pwa-api-${CACHE_VERSION}`;
 const OUTBOX_SYNC_TAG = 'outbox';
@@ -52,6 +52,11 @@ const SHELL_ASSETS = [
   // DOM helper, and the render-only preference store.
   '/js/router.js?v=' + CACHE_VERSION,
   '/js/api.js?v=' + CACHE_VERSION,
+  // The shared `ApiError`/`apiUrl` core (#477 C), imported by api.js. It is
+  // precached because the boot graph reaches it: shell_assets.test.mjs walks
+  // from main.js and would (rightly) fail a module that is imported and served
+  // but cached by nothing.
+  '/js/pwa/api-core.js?v=' + CACHE_VERSION,
   '/js/dom.js?v=' + CACHE_VERSION,
   '/js/prefs.js?v=' + CACHE_VERSION,
   // The six views behind the six routes. main.js imports all six, so the

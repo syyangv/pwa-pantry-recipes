@@ -2,10 +2,17 @@
 
 Ported from `pwa-obsidian-daily/app/vault/pantry.py`. **The port is the port**:
 the parser is already hardened against this vault's exact failure modes, and
-re-deriving it would discard that hardening. Every regex, every bound, and every
-typed failure below is carried over rather than re-derived — see
+re-deriving it would discard that hardening. The *inventory* rules below —
+derived status, the unit-parent exclusion, the closed failure — are this app's
+own and are carried over rather than re-derived; see
 `docs/spec/2026-09-27-pantry-recipes.md` §3.3 F1 for the element-by-element
 contract table this module implements.
+
+**The line grammar is no longer a port.** The regexes, the `➕`/`🛫`/`✅` date
+markers, text cleanup and the per-unit money walk are `pantry_line.py`, vendored
+from `pwa-template` and shared with `pwa-obsidian-daily` and the
+`amazon-orders` ingest writer (#477 A). This module reads the note; it does not
+own the shape of a line.
 
 **F1's split, and what this module is.** `pantry_items.db` answers *"which
 product is this?"* (`pantry_item_id`, brand, name). This module answers *"do I
@@ -51,56 +58,50 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from ..config import Settings
+
+# The line grammar is shared with pwa-obsidian-daily and the amazon-orders
+# ingest writer, and vendored from pwa-template (`python/pantry_line.py`,
+# #477 A). The parser below was ported from the sibling app and the port was
+# the point; the *grammar* is no longer a port, it is one file both apps read.
+from ..pantry_line import (
+    ADDED_RE,
+    COMMENT_RE,
+    EMBED_RE,
+    ENDED_RE,
+    FENCE_RE,
+    FLOW_KINDS,
+    FLOW_UNIT_RE,
+    HEADING_RE,
+    LINE_RE,
+    MAX_FLOW_EVENTS,
+    MAX_ITEMS_PER_SECTION,
+    MAX_ITEMS_TOTAL,
+    MONEY_RE,
+    OPEN_STATUSES,
+    SECTION_NUMBER_RE,
+    STATUS_DONE_BYTES,
+    STATUS_START_BYTES,
+    TASK_RE,
+    UNIT_RE,
+    PantryError,
+    clean_text,
+    date_marker,
+    indent_width,
+    money_of,
+    tags_of,
+)
 from .atomic_write import AtomicNoteStore, PathSafetyError
 from .sections import Heading, SectionError, parse_sections
 
-_LINE = re.compile(r"[^\r\n]*(?:\r\n|\n|\r|$)")
-_FENCE = re.compile(r"^(`{3,})(.*)$")
-# Task line: leading indent, `- [x]` marker, then the item text. The status is
-# a SINGLE CHARACTER and it is matched, never assumed: `[>]` and `[-]` are real
-# markers in this vault and neither is open.
-_TASK = re.compile(r"^(?P<indent>[ \t]*)- \[(?P<status>.)\][ \t]*(?P<text>.*)$")
-# The note's own dataview money regex (parent money falls back to unit rows).
-_MONEY = re.compile(r"💵\s*\$?([\d,]+(?:\.\d+)?)")
-# Unit-split child: text like `1/2` or `2/2` (the note's per-unit counting).
-_UNIT = re.compile(r"^\d+\/\d+")
-_EMBED = re.compile(r"^!\[\[")
-_COMMENT = re.compile(r"^\s*<!--")
-# Any heading line (all levels) — the nearest heading's title decides whether
-# a task sits in a 冷冻 (frozen) section, mirroring pantry_controls.md.
-_ANY_HEADING = re.compile(r"^(?P<marker>#{1,6})[ \t]+(?P<body>[^\r\n]+?)[ \t]*$")
-# Pantry metadata conventions: added ➕ date (age reference), ended ✅/❌ date,
-# and the date tokens stripped from display text (✍️ ➕ 🛫 📅 ✅ ❌ + date).
-_ADDED = re.compile(r"➕\s*(\d{4}-\d{2}-\d{2})")
-_ENDED = re.compile(r"[✅❌]\s*(\d{4}-\d{2}-\d{2})")
-_DATE_TOKEN = re.compile(r"(?:✍️|➕|🛫|📅|✅|❌)\s*\d{4}-\d{2}-\d{2}")
-# Pipes are escaped as `\|` in rendered GFM tables, not in the note, so these two
-# patterns carry no pipe handling — that is the vault's writer's job, and
-# re-adding a `\\|` branch here would make the two drift apart.
-_TAG = re.compile(r"(?:^|[ \t])#(?P<tag>[^\s#]+)")
-_TAG_TOKEN = re.compile(r"(?:^|[ \t])#[^\s#]+")
-# Numbered top-level section: `# 1 冰箱` -> number "1", title "冰箱".
-_SECTION_NUMBER = re.compile(r"^\d+$")
-
-_OPEN_STATUSES = {" ", "/"}
-_MAX_ITEMS_PER_SECTION = 200
-_MAX_ITEMS_TOTAL = 1000
+#: The join's universe is the parser's notion of a unit. The marker is shared
+#: (`UNIT_RE`) and `app/pantry/stock.py` imports it from the same place, so the
+#: filter cannot drift from the parser; the private name stays because
+#: `tests/pantry/test_stock_join.py` locates it here.
+_UNIT = UNIT_RE
 
 #: One task line as the walk collects it, before status is derived and before
 #: money/added/ended are pulled out of the text. `text` stays raw.
 _RawRow = tuple[int, int, str, str, str | None, int, bool, str | None]
-
-
-class PantryError(ValueError):
-    """A typed failure with a stable code; a route maps it to 503.
-
-    Raised — never swallowed — for an unreadable source
-    (`pantry_source_unreadable`), a missing one (`pantry_source_missing`), a
-    note that will not decode or will not parse (`pantry_unparseable`), a note
-    over `max_bytes` (`pantry_too_large`), and an over-full note
-    (`pantry_too_many_items`). F1 fails closed: the caller must not substitute
-    an empty stock set.
-    """
 
 
 @dataclass(frozen=True)
@@ -294,7 +295,7 @@ def parse_pantry(source: bytes, *, max_bytes: int = 2_000_000) -> PantrySnapshot
     text = document.source.decode("utf-8", errors="replace")
     lines: list[tuple[int, str]] = []
     byte_cursor = document.body_start
-    for match in _LINE.finditer(text, body_char):
+    for match in LINE_RE.finditer(text, body_char):
         line = match.group(0)
         lines.append((byte_cursor, line))
         byte_cursor += len(line.encode("utf-8"))
@@ -306,7 +307,7 @@ def parse_pantry(source: bytes, *, max_bytes: int = 2_000_000) -> PantrySnapshot
     for heading in document.headings:
         if heading.level != 1 or heading.numbered is None:
             continue
-        if _SECTION_NUMBER.fullmatch(heading.numbered) is None:
+        if SECTION_NUMBER_RE.fullmatch(heading.numbered) is None:
             continue
         key = heading.line.rstrip("\r\n")
         if key not in section_headings:
@@ -330,7 +331,7 @@ def parse_pantry(source: bytes, *, max_bytes: int = 2_000_000) -> PantrySnapshot
         frozen,
         subsection,
     ) in enumerate(raw):
-        if status_char not in _OPEN_STATUSES and status_char not in {"x", "X"}:
+        if status_char not in OPEN_STATUSES and status_char not in {"x", "X"}:
             # Unrecognized marker ([-], [>], …): never listed, but it remains
             # in ``raw`` so deeper open units still get ancestor money.
             continue
@@ -339,24 +340,24 @@ def parse_pantry(source: bytes, *, max_bytes: int = 2_000_000) -> PantrySnapshot
             continue
         line_bytes = lines[line_index][1].encode("utf-8")
         item = PantryItem(
-            text=_clean_text(text),
+            text=clean_text(text),
             status=status,
             indent=indent,
-            money=_money_of(raw, index, indent),
-            added_at=_date_of(text, _ADDED),
-            ended_at=_date_of(text, _ENDED),
+            money=money_of(raw, index),
+            added_at=date_marker(text, ADDED_RE),
+            ended_at=date_marker(text, ENDED_RE),
             frozen=frozen,
             subsection=subsection,
             has_units=bool(children.get(index)),
             start=byte_start,
             end=byte_start + len(line_bytes),
             line_index=line_index,
-            tags=_tags_of(text),
+            tags=tags_of(text),
         )
         if section is None:
             continue
         bucket = items_by_section.setdefault(section, [])
-        if len(bucket) >= _MAX_ITEMS_PER_SECTION:
+        if len(bucket) >= MAX_ITEMS_PER_SECTION:
             raise PantryError("pantry_too_many_items")
         bucket.append(item)
 
@@ -367,7 +368,7 @@ def parse_pantry(source: bytes, *, max_bytes: int = 2_000_000) -> PantrySnapshot
         number = heading.numbered or ""
         items = tuple(items_by_section.get(number, ()))
         running += len(items)
-        if running > _MAX_ITEMS_TOTAL:
+        if running > MAX_ITEMS_TOTAL:
             raise PantryError("pantry_too_many_items")
         built.append(PantrySection(number=number, title=heading.title, heading=key, items=items))
     return PantrySnapshot(
@@ -388,7 +389,7 @@ def _collect_rows(
     current_subsection: str | None = None
     for line_index, (byte_start, line) in enumerate(lines):
         stripped = line.strip()
-        if _FENCE.match(stripped):
+        if FENCE_RE.match(stripped):
             in_fence = not in_fence
             continue
         if in_fence:
@@ -399,7 +400,7 @@ def _collect_rows(
             current_heading_title = section_headings[key].title
             current_subsection = None
             continue
-        heading_match = _ANY_HEADING.match(line)
+        heading_match = HEADING_RE.match(line)
         if heading_match is not None:
             current_heading_title = heading_match.group("body")
             # H2/H3+ headings open a subsection; an H1 always clears it.
@@ -407,15 +408,15 @@ def _collect_rows(
                 None if len(heading_match.group("marker")) == 1 else current_heading_title
             )
             continue
-        if _EMBED.match(stripped) or _COMMENT.match(stripped):
+        if EMBED_RE.match(stripped) or COMMENT_RE.match(stripped):
             continue
-        task = _TASK.match(line)
+        task = TASK_RE.match(line)
         if task is None:
             continue
         rows.append(
             (
                 byte_start,
-                _indent_width(task.group("indent")),
+                indent_width(task.group("indent")),
                 task.group("status"),
                 task.group("text").strip(),
                 current_section,
@@ -468,76 +469,17 @@ def _task_indent(task: tuple[int, int, int, str]) -> int:
 def _raw_status_of(row: _RawRow) -> str:
     """One row's own marker, before children are consulted."""
     status_char = row[2]
-    if status_char in _OPEN_STATUSES:
+    if status_char in OPEN_STATUSES:
         return "open" if status_char == " " else "in_progress"
     if status_char in {"x", "X"}:
         return "done"
     return "open"
 
 
-def _clean_text(raw: str) -> str:
-    """Display text without the money, tags, and emoji-date metadata (💵 $X,
-    #tag, ✍️/➕/🛫/📅/✅/❌ YYYY-MM-DD) — the PWA surfaces those as structured
-    fields (money span, tag badges, age badge)."""
-    cleaned = _MONEY.sub("", raw)
-    cleaned = _DATE_TOKEN.sub("", cleaned)
-    cleaned = _TAG_TOKEN.sub("", cleaned)
-    return re.sub(r"\s{2,}", " ", cleaned).strip()
-
-
-def _tags_of(raw: str) -> tuple[str, ...]:
-    return tuple(_TAG.findall(raw))
-
-
-def _date_of(raw: str, pattern: re.Pattern[str]) -> str | None:
-    match = pattern.search(raw)
-    return match.group(1) if match is not None else None
-
-
-def _indent_width(indent: str) -> int:
-    width = 0
-    for character in indent:
-        width += 4 if character == "\t" else 1
-    return 1 if width > 0 else 0
-
-
-def _money_of(raw: Sequence[_RawRow], index: int, indent: int) -> float | None:
-    """Row money: own ``💵`` value, else the nearest open ancestor's money.
-
-    **The per-unit invariant, implemented.** A ``k/N`` child carries no ``💵``
-    of its own — the parent's value *is* the per-unit price — so the child
-    inherits it and the parent is flagged `has_units` for exclusion. The walk
-    stops at the first lower-indent row even when that row has no money, because
-    a grandparent's price is not this unit's price.
-    """
-    text = raw[index][3]
-    match = _MONEY.search(text)
-    if match is not None:
-        try:
-            return round(float(match.group(1).replace(",", "")), 2)
-        except ValueError:
-            return None
-    if _UNIT.match(text):
-        for earlier in range(index - 1, -1, -1):
-            if raw[earlier][1] < indent:
-                ancestor_money = _money_of(raw, earlier, raw[earlier][1])
-                if ancestor_money is not None:
-                    return ancestor_money
-                break
-    return None
-
-
 # --- Weekly $ flow events (mirrors the note's `$ flow` dataviewjs) ---------
-# Each event kind is the first `emoji + YYYY-MM-DD` on a row: ➕ ingested,
-# ✅ consumed, ❌ cancelled. The unit test is the note's unanchored /\d+\/\d+/.
-_FLOW_UNIT_ANY = re.compile(r"\d+/\d+")
-_FLOW_KINDS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("ingested", re.compile(r"➕\s*(\d{4}-\d{2}-\d{2})")),
-    ("consumed", re.compile(r"✅\s*(\d{4}-\d{2}-\d{2})")),
-    ("cancelled", re.compile(r"❌\s*(\d{4}-\d{2}-\d{2})")),
-)
-_MAX_FLOW_EVENTS = 5000
-
+# Each event kind is the first `emoji + YYYY-MM-DD` on a row (➕ ingested,
+# ✅ consumed, ❌ cancelled). The patterns are shared: `FLOW_KINDS` /
+# `FLOW_UNIT_RE` above.
 
 @dataclass(frozen=True)
 class PantryFlowEvent:
@@ -585,18 +527,18 @@ def parse_pantry_flow_events(
     body_char = len(document.source[: document.body_start].decode("utf-8", errors="replace"))
     rows: list[tuple[int, str]] = []
     in_fence = False
-    for match in _LINE.finditer(text, body_char):
+    for match in LINE_RE.finditer(text, body_char):
         line = match.group(0)
         stripped = line.strip()
-        if _FENCE.match(stripped):
+        if FENCE_RE.match(stripped):
             in_fence = not in_fence
             continue
         if in_fence:
             continue
-        task = _TASK.match(line)
+        task = TASK_RE.match(line)
         if task is None:
             continue
-        rows.append((_indent_width(task.group("indent")), task.group("text").strip()))
+        rows.append((indent_width(task.group("indent")), task.group("text").strip()))
 
     parent_of: dict[int, int] = {}
     for index, (indent, _row_text) in enumerate(rows):
@@ -607,7 +549,7 @@ def parse_pantry_flow_events(
     exempted: set[int] = set()
     for index, (_indent, row_text) in enumerate(rows):
         parent = parent_of.get(index)
-        if parent is not None and _FLOW_UNIT_ANY.search(row_text):
+        if parent is not None and FLOW_UNIT_RE.search(row_text):
             exempted.add(parent)
 
     events: list[PantryFlowEvent] = []
@@ -616,11 +558,11 @@ def parse_pantry_flow_events(
             continue
         amount = _flow_money(row_text)
         parent = parent_of.get(index)
-        if not amount and parent is not None and _FLOW_UNIT_ANY.search(row_text):
+        if not amount and parent is not None and FLOW_UNIT_RE.search(row_text):
             amount = _flow_money(rows[parent][1])
         if not amount:
             continue
-        for kind, pattern in _FLOW_KINDS:
+        for kind, pattern in FLOW_KINDS:
             found = pattern.search(row_text)
             if found is None:
                 continue
@@ -629,13 +571,13 @@ def parse_pantry_flow_events(
             except ValueError:
                 continue
             events.append(PantryFlowEvent(day=day, kind=kind, amount=amount))
-            if len(events) > _MAX_FLOW_EVENTS:
+            if len(events) > MAX_FLOW_EVENTS:
                 raise PantryError("pantry_too_many_items")
     return tuple(events)
 
 
 def _flow_money(text: str) -> float:
-    match = _MONEY.search(text)
+    match = MONEY_RE.search(text)
     if match is None:
         return 0.0
     try:
@@ -661,10 +603,10 @@ def week_flow(events: tuple[PantryFlowEvent, ...], today: date) -> PantryWeekFlo
     )
 
 
-# UTF-8 bytes of the ✅ done marker (U+2705) and 🛫 start marker (U+1F6EB).
-_DONE = b"\xe2\x9c\x85"
-_START = b"\xf0\x9f\x9b\xab"
-_DONE_MARKER = re.compile(rb"\s*" + _DONE + rb"\s*\d{4}-\d{2}-\d{2}\s*$")
+# The status glyphs' bytes come from the shared grammar: a toggle patches raw
+# bytes while the parser matches text, so one definition is what keeps a glyph
+# change from updating only one side.
+_DONE_MARKER = re.compile(rb"\s*" + STATUS_DONE_BYTES + rb"\s*\d{4}-\d{2}-\d{2}\s*$")
 
 
 class PantryToggleConflict(ValueError):
@@ -736,7 +678,7 @@ def toggle_pantry(
     text = document.source.decode("utf-8", errors="replace")
     lines: list[tuple[int, str]] = []
     byte_cursor = document.body_start
-    for match in _LINE.finditer(text, body_char):
+    for match in LINE_RE.finditer(text, body_char):
         line = match.group(0)
         lines.append((byte_cursor, line))
         byte_cursor += len(line.encode("utf-8"))
@@ -744,14 +686,14 @@ def toggle_pantry(
     # Task lines: (note_line_index, byte_start, indent, status_char).
     tasks: list[tuple[int, int, int, str]] = []
     for note_line_index, (byte_start, line) in enumerate(lines):
-        task = _TASK.match(line)
+        task = TASK_RE.match(line)
         if task is None:
             continue
         tasks.append(
             (
                 note_line_index,
                 byte_start,
-                _indent_width(task.group("indent")),
+                indent_width(task.group("indent")),
                 task.group("status"),
             )
         )
@@ -780,7 +722,7 @@ def toggle_pantry(
 # `_build_tree` serves both; only the row type differs.
 def _task_raw_status(tasks: Sequence[tuple[int, int, int, str]], index: int) -> str:
     status_char = tasks[index][3]
-    if status_char in _OPEN_STATUSES:
+    if status_char in OPEN_STATUSES:
         return "open" if status_char == " " else "in_progress"
     if status_char in {"x", "X"}:
         return "done"
@@ -840,7 +782,7 @@ def _set_status(
         raise PantryError("pantry_line_not_togglable")
     status_pos = marker + 3
     status = chr(line_bytes[status_pos])
-    if status not in _OPEN_STATUSES and status not in {"x", "X"}:
+    if status not in OPEN_STATUSES and status not in {"x", "X"}:
         raise PantryError("pantry_line_not_togglable")
     if line_bytes.endswith(b"\r\n"):
         newline = b"\r\n"
@@ -854,8 +796,8 @@ def _set_status(
 
     if target == "done":
         flipped = content[:status_pos] + b"x" + content[status_pos + 1 :]
-        if _DONE not in flipped:
-            flipped = flipped + b" " + _DONE + b" " + today.isoformat().encode()
+        if STATUS_DONE_BYTES not in flipped:
+            flipped = flipped + b" " + STATUS_DONE_BYTES + b" " + today.isoformat().encode()
     elif target == "cancelled":
         flipped = content[:status_pos] + b"-" + content[status_pos + 1 :]
         flipped = _DONE_MARKER.sub(b"", flipped)
@@ -864,8 +806,8 @@ def _set_status(
     elif target == "in_progress":
         flipped = content[:status_pos] + b"/" + content[status_pos + 1 :]
         flipped = _DONE_MARKER.sub(b"", flipped)  # not done: drop a stale ✅
-        if _START not in flipped:
-            flipped = flipped + b" " + _START + b" " + today.isoformat().encode()
+        if STATUS_START_BYTES not in flipped:
+            flipped = flipped + b" " + STATUS_START_BYTES + b" " + today.isoformat().encode()
     else:  # open
         flipped = content[:status_pos] + b" " + content[status_pos + 1 :]
         flipped = _DONE_MARKER.sub(b"", flipped)

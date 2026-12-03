@@ -112,7 +112,6 @@ Both numbers are asserted in `tests/pantry/test_stock_join.py`.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from importlib.resources import files
@@ -123,6 +122,7 @@ import yaml
 from yaml.nodes import MappingNode
 
 from ..config import ConfigurationError, Settings
+from ..pantry_line import UNIT_RE
 from ..recipes.normalize import normalize_ingredient
 from ..vault.atomic_write import AtomicNoteStore
 from ..vault.pantry import (
@@ -163,17 +163,16 @@ TIER_OVERRIDE: Final = 3
 #: to be visible somewhere other than "not in the list".
 StockJoinState = Literal["joined", "override", "unresolved"]
 
-#: A `k/N` unit row: the per-unit split marker #7's parser uses, kept identical
-#: so the join's universe is exactly the parser's notion of a unit. This is a
-#: *filter* on the join's input, not a second parser and not a second
-#: normalizer — `tests/pantry/test_stock_join.py` asserts it agrees with
-#: `app.vault.pantry._UNIT` over every row of the frozen note.
-_UNIT_ROW = re.compile(r"^\d+\/\d+")
-
 
 def is_unit_row(text: str) -> bool:
-    """True for a bare `k/N` unit row, which carries no product identity."""
-    return _UNIT_ROW.match(text) is not None
+    """True for a bare `k/N` unit row, which carries no product identity.
+
+    The marker is the shared grammar's `UNIT_RE` — the same one #7's parser
+    uses — so the join's universe is exactly the parser's notion of a unit
+    rather than a second filter that can drift. This is a filter on the join's
+    input, not a second parser and not a second normalizer.
+    """
+    return UNIT_RE.match(text) is not None
 
 
 class CatalogSource(Protocol):

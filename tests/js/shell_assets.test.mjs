@@ -216,6 +216,7 @@ test('the boot graph really is walked, and through the vendored directory', () =
   assert.deepEqual(
     vendored,
     [
+      'js/pwa/api-core.js',
       'js/pwa/outbox.js',
       'js/pwa/pull-refresh.js',
       'js/pwa/unstick-on-timeout.js',

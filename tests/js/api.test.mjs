@@ -19,9 +19,17 @@
  */
 
 import assert from 'node:assert/strict';
+import { register } from 'node:module';
 import test from 'node:test';
 
-import {
+/* `api.js` now imports the vendored `api-core.js`, and the shipped specifier is
+ * `?v=__APP_VERSION__` (the /js/{path} route injects the version into module
+ * content). Node cannot resolve that suffix, so the same hook the view tests use
+ * rewrites exactly that token; the import is dynamic because a static one is
+ * evaluated before `register()` runs. */
+register('./app-version-hook.mjs', import.meta.url);
+
+const {
   ApiError,
   RenderCache,
   apiFetch,
@@ -34,7 +42,7 @@ import {
   resetApi,
   strictQuery,
   withStrict,
-} from '../../app/static/js/api.js';
+} = await import('../../app/static/js/api.js');
 
 const TOKEN_A = 'token-a';
 const TOKEN_B = 'token-b';
@@ -88,6 +96,26 @@ test('apiUrl rejects a cross-origin URL outright', () => {
   // would be a way to send the CSRF token somewhere it does not belong.
   assert.throws(() => apiUrl('https://example.com/api/recipes'), ApiError);
   assert.throws(() => apiUrl(''), TypeError);
+});
+
+test('apiUrl rejects a protocol-relative path (#477: the //host bypass)', () => {
+  /* RFC 3986 §4.2: `//host` is a network-path reference, and the old guard here
+   * matched `scheme://` only — so `//evil.example/x` was returned unchanged and
+   * `fetch(apiUrl(x))` left the origin with the CSRF header attached. `///x`
+   * normalizes to the same reference; `/\evil.example/x` does too, because the
+   * URL parser treats `\` as `/` for special schemes. */
+  for (const path of [
+    '//evil.example/x',
+    '///evil.example/x',
+    '/\\evil.example/x',
+    '\\\\evil.example/x',
+  ]) {
+    assert.throws(
+      () => apiUrl(path),
+      (error) => error instanceof ApiError && error.code === 'external_url_rejected',
+      path,
+    );
+  }
 });
 
 test('a GET is not sent with a CSRF header and issues no session call', async () => {

@@ -35,25 +35,18 @@
  * read at call time, so a test can stub it.
  */
 
+/* The error type and the same-origin path guard are the shared core (#477 C):
+ * `app/static/js/pwa/api-core.js`, vendored from pwa-template. The `//host`
+ * bypass that used to live here is the reason it is shared — see that file's
+ * header and `tests/js/api.test.mjs`'s protocol-relative case. Re-exported so
+ * every existing `from './api.js'` keeps working. */
+import { ApiError, apiUrl } from './pwa/api-core.js?v=__APP_VERSION__';
+
+export { ApiError, apiUrl };
+
 const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const CSRF_HEADER = 'X-CSRF-Token';
 const CSRF_INVALID = 'csrf_invalid';
-
-export class ApiError extends Error {
-  constructor({ status = 0, code = 'request_failed', message = '', requestId = null, data = null } = {}) {
-    super(message || code);
-    this.name = 'ApiError';
-    this.status = status;
-    this.code = code;
-    this.requestId = requestId;
-    this.data = data;
-  }
-
-  /** 401/403 identity or CSRF rejections mean "who are you", not "try later". */
-  get isAuth() {
-    return this.status === 401 || this.code.startsWith('identity_') || this.code === CSRF_INVALID;
-  }
-}
 
 let sessionValue = null;
 let sessionPromise = null;
@@ -70,16 +63,6 @@ export function getSession() {
 
 export function isReadOnly() {
   return Boolean(sessionValue && sessionValue.readOnly);
-}
-
-export function apiUrl(path) {
-  if (typeof path !== 'string' || path === '') throw new TypeError('apiUrl requires a path');
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(path)) {
-    // A cross-origin URL here would be both a CSP violation and a way to send
-    // the CSRF token somewhere it does not belong.
-    throw new ApiError({ code: 'external_url_rejected', message: 'external URLs are not allowed' });
-  }
-  return path.startsWith('/') ? path : `/api/${path}`;
 }
 
 async function readBody(response) {

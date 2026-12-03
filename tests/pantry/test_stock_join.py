@@ -728,11 +728,12 @@ def test_a_missing_override_file_is_a_startup_error_not_an_empty_repair_table(
 def test_the_unit_filter_agrees_with_the_parser_on_every_frozen_row() -> None:
     """The join's universe is the parser's notion of a unit, not a second one.
 
-    `app.vault.pantry._UNIT` is the ported parser's marker; this module has its
-    own copy for the *filter*, and a copy is a thing that can drift. The
-    assertion is over every task row of the real note rather than over a handful
-    of examples, so a change to either side that moved them apart is a failure
-    here.
+    `app.vault.pantry._UNIT` and `app.pantry.stock.is_unit_row` now read the
+    same shared marker (`pantry_line.UNIT_RE`, #477 A), so the duplicate that
+    could drift is gone. The assertion still runs over every task row of the
+    frozen note rather than a handful of examples: it pins the *measured* anchor
+    count against real data, which is what a shared constant cannot prove by
+    itself.
     """
     from app.vault import pantry as parser
 
