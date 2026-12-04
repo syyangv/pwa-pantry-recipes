@@ -629,6 +629,100 @@ code {
   line-height: 1.6;
 }
 
+/* A kitchen-tip note is free-form Markdown, so it is painted as blocks and
+ * does NOT use `pre-wrap` (which would print every source newline as a gap
+ * between the elements). The rhythm below matches the daily pantry's compact
+ * type: .88-.95rem text, tight vertical margins. */
+.steps--md {
+  white-space: normal;
+}
+
+.steps--md > :first-child {
+  margin-top: 0;
+}
+
+.md__h {
+  margin: 0.9rem 0 0.25rem;
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 700;
+}
+
+.md__h4 {
+  font-size: 0.92rem;
+  color: var(--fg-muted);
+}
+
+.md__p,
+.md__quote {
+  margin: 0.35rem 0;
+}
+
+.md__quote {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--border);
+  color: var(--fg-muted);
+}
+
+.md__list {
+  margin: 0.25rem 0;
+  padding-left: 1.3rem;
+}
+
+.md__list .md__list {
+  margin: 0.1rem 0;
+}
+
+.md__list > li {
+  margin: 0.1rem 0;
+}
+
+.md__rule {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 0.8rem 0;
+}
+
+.md__code {
+  margin: 0.4rem 0;
+  padding: 0.5rem 0.65rem;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: 0.82rem;
+}
+
+.steps--md code {
+  font-size: 0.88em;
+}
+
+/* The 菜谱 list's second section: technique notes, apart from the dishes. */
+.list-section {
+  margin: 1.1rem 0 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--fg-muted);
+}
+
+.badge {
+  display: inline-block;
+  margin-right: 0.45em;
+  padding: 0 0.5em;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: 0.08em;
+  white-space: nowrap;
+}
+
+.badge--tip {
+  color: var(--accent);
+  border-color: currentColor;
+}
+
 .log-date {
   display: block;
   width: 100%;
@@ -668,51 +762,128 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
-/* --- The 食材 rows --------------------------------------------------------
- * The CARD is the app's one card, `recipe-row`, reused rather than forked: a
- * second border/radius/padding set is a second thing to keep in step, and these
- * rows are the same object at a different level of the join. What is new here
- * is only the parts a recipe row does not have — the recipe list inside one
- * ingredient.
+/* --- The 食材 list ---------------------------------------------------------
+ * Same density as `pwa-obsidian-daily`'s Pantry tab, deliberately: ONE card
+ * (that app's `.pantry-section`: elevated bg, 1px border, card radius,
+ * overflow hidden), a small bold subheader per stock state
+ * (`.pantry-subheader`), and divider rows at `.88rem` / `1.35` with ~`.22rem`
+ * of vertical padding (`.pantry-item`). The old per-item `recipe-row` card
+ * (12px padding, a 44px link, four stacked paragraphs) made one jar a screenful.
  *
- * A recipe link inside a row reuses `.recipe-row__link` for its 44px target and
- * then re-lays it out as a horizontal wrap list, because a column of
- * full-width links inside an already-full-width card is a column of rows with
- * one word each.
- */
+ * A row's second line is ONE small muted line, never a stack, and the recipe
+ * links are inline pills — compact on purpose, so they are NOT 44px targets;
+ * the row above them is the tap-safe reading surface and a link is a shortcut.
+ * `overflow-wrap: anywhere` on the name, because a Pantry.md line is the
+ * user's own free text and a long one must wrap rather than widen the card. */
+.ing-list {
+  margin: 0;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.ing-subheader {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.5rem 0.85rem 0.12rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--fg-muted);
+}
+
+.ing-subheader:not(:first-child) {
+  border-top: 1px solid var(--border);
+}
+
+.ing-subheader__count {
+  margin-left: auto;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ing-row {
+  padding: 0.22rem 0.85rem;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.ing-row + .ing-row {
+  border-top: 1px solid var(--border);
+}
+
+.ing-row__main {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.ing-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The in-stock fact as a small tag, like daily's `.pantry-age` badge. */
+.ing-state {
+  flex: none;
+  align-self: center;
+  padding: 0 0.45em;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+
+.ing-state--in-stock {
+  color: var(--chip-found-fg);
+  background: var(--chip-found-bg);
+  border-color: var(--chip-found-border);
+}
+
+.ing-row--out-of-stock .ing-name {
+  color: var(--fg-muted);
+}
+
+.ing-meta {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ing-meta > span + span::before {
+  content: ' · ';
+}
+
 .ing-recipes {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--tap-gap);
-  margin-top: 4px;
+  gap: 0.2rem 0.3rem;
+  margin: 0.12rem 0 0.08rem;
 }
 
 .ing-recipe {
   flex: 0 0 auto;
-  justify-content: center;
-  padding: 0 12px;
+  /* vendored pwa.css gives every `a` a 44px minimum box; a compact pill opts out. */
+  min-width: 0;
+  min-height: 0;
+  padding: 0 0.55em;
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--accent);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-decoration: none;
 }
 
-/* `overflow-wrap: anywhere` on the name, because a Pantry.md line is the user's
- * own free text and a long one must wrap rather than widen the card — the
- * card is inside the `.recipe-grid` column that `minmax(0, 1fr)` keeps from
- * being widened by its content. */
-.ing-row .recipe-row__name {
-  overflow-wrap: anywhere;
-}
-
-.ing-source,
-.ing-alias {
-  margin: 0;
-}
-
-/* The alias line is the one that says "the other file calls this something
- * else", so it is tinted with the muted colour at a smaller size rather than
- * styled as a warning: a disagreement between two files is a fact to read, not
- * a failure. */
-.ing-alias {
-  font-size: 0.8rem;
-}

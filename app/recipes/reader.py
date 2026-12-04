@@ -183,6 +183,12 @@ class RecipeNote:
     duration_minutes: int | None
     steps: str
     history: RecipeCookingHistory
+    #: True for a note read from the server-owned kitchen-tips root: a technique
+    #: or preparation note, not a dish. It is free-form Markdown rather than the
+    #: recipe template, so the client renders its body as Markdown and files it
+    #: apart from the dishes. Defaulted so every existing construction site is
+    #: unchanged.
+    kitchen_tip: bool = False
 
 
 @dataclass(frozen=True)
@@ -439,6 +445,7 @@ def _project(
         duration_minutes=_duration(frontmatter.get(DURATION_KEY)),
         steps=body if kitchen_tip and not _STEPS_HEADING_RE.search(body) else _steps(body),
         history=_history(frontmatter),
+        kitchen_tip=kitchen_tip,
     )
 
 

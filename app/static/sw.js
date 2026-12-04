@@ -21,7 +21,7 @@
  * the version injected into the HTML shell all derive from this constant, so
  * the served cache name and every reported version cannot drift. Bump on every
  * deploy. */
-const CACHE_VERSION = 'v0.7.8';
+const CACHE_VERSION = 'v0.7.9';
 const CACHE_NAME = `pwa-shell-${CACHE_VERSION}`;
 const API_CACHE_NAME = `pwa-api-${CACHE_VERSION}`;
 const OUTBOX_SYNC_TAG = 'outbox';
@@ -86,6 +86,7 @@ const SHELL_ASSETS = [
   // registration step at all.
   '/js/chips.js?v=' + CACHE_VERSION,
   '/js/panels.js?v=' + CACHE_VERSION,
+  '/js/markdown-view.js?v=' + CACHE_VERSION,
   '/js/pending-edits.js?v=' + CACHE_VERSION,
   // The app's half of the offline outbox (#23): the three intent types, the
   // replay, and the one `createBrowserOutbox` main.js creates. It is named here
@@ -103,6 +104,11 @@ const SHELL_ASSETS = [
   // can send a user there on their first offline launch, so the chain
   // tabbar -> pantry -> index has to resolve out of this cache.
   '/js/logic/ingredient-index.js?v=' + CACHE_VERSION,
+  // Markdown for the free-form kitchen-tip notes: the pure parser. Its DOM
+  // painter, /js/markdown-view.js, is listed with the other top-level modules.
+  // Both are in the recipe detail's import graph, so an offline cold start into
+  // a tip needs them from this cache.
+  '/js/logic/markdown.js?v=' + CACHE_VERSION,
   '/js/logic/sort.js?v=' + CACHE_VERSION,
   // Vendored pwa-infra modules reachable from /js/main.js. update-manager and
   // waking-banner are imported by main.js directly; outbox is reached through

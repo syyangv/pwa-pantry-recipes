@@ -35,6 +35,8 @@ export const EXPECTED_TESTS = [
   // and the collector gate still passes, which is the §7.1 failure mode in
   // reverse — a gate that exists and is not running.
   'tests/js/logic/ingredient-index.test.mjs',
+  // The kitchen-tip Markdown subset. Pure and nested, listed for the same reason.
+  'tests/js/logic/markdown.test.mjs',
   'tests/js/logic/sort.test.mjs',
   // #23's outbox contract: the enqueued types, the replay, and F5's negative.
   'tests/js/outbox_contract.test.mjs',

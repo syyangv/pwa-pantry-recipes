@@ -122,7 +122,18 @@ JOIN_TIER_COUNT_KEYS: frozenset[str] = frozenset({"exact", "basename", "override
 #: payload nobody can page, and F20's "return every recipe" only works because
 #: each row is small.
 LIST_RECIPE_KEYS: frozenset[str] = frozenset(
-    {"noteName", "notePath", "found", "total", "lastCooked", "ingredients", "tools"}
+    {
+        "noteName",
+        "notePath",
+        "found",
+        "total",
+        "lastCooked",
+        "ingredients",
+        "tools",
+        # A fact about the note's root, not a score: the client files technique
+        # notes apart from dishes and renders their body as Markdown.
+        "kitchenTip",
+    }
 )
 
 #: F7's unconditional provenance, per slot. Twelve keys, none optional, and
@@ -1927,3 +1938,33 @@ def test_the_read_routes_write_nothing_to_the_vault(client: TestClient, vault: P
 
     assert set(after) == set(before)
     assert after == before
+
+
+def test_a_catalog_key_shared_by_two_rows_publishes_one_line_carrying_both_ids(
+    runtime_root: Path,
+) -> None:
+    """The server half of the 食材 duplicate (`365 … Organic 1% Milk`, ids 90 + 116).
+
+    Two catalog rows normalize to the same key, so the Stock Join keeps BOTH ids
+    (the stock answer is "I have milk", not "I have purchase record 116"). The
+    payload therefore carries ONE `stockJoin.lines` row with two `pantryItemIds`
+    — never two lines — and `app/static/js/logic/ingredient-index.js` folds those
+    ids into one row. This pins the shape that fold depends on; the fold itself
+    is `tests/js/logic/ingredient-index.test.mjs`.
+    """
+    settings = make_settings(runtime_root)
+    (settings.vault_path / settings.recipes_root).mkdir(parents=True, exist_ok=True)
+    full = "365 By Whole Foods Market, Organic 1% Milk, 32 Fl Oz"
+    seed_catalog(
+        settings.pantry_items_db,
+        ((90, "365 Organic 1% Milk", "1.1", "[]", None), (116, full, "1.1", "[]", None)),
+    )
+    write_pantry_note(settings.vault_path, f"# 1 冰箱\n- [ ] {full} 💵 $2.99\n".encode())
+    with client_for(settings) as client:
+        table = client.get("/api/recipes").json()["stockJoin"]
+
+    assert table["lineCount"] == 1, "one Pantry.md line must be one stockJoin line"
+    (line,) = table["lines"]
+    assert line["text"] == full
+    assert line["stockJoinState"] == "joined"
+    assert line["pantryItemIds"] == [90, 116]

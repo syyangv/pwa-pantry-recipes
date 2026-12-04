@@ -113,14 +113,14 @@ const RECIPES_PATH = '/api/recipes';
 /** The two in-stock facts, as words. Never a third "unknown" state. */
 export const STATE_LABELS = Object.freeze({
   [IN_STOCK]: '在货',
-  'out-of-stock': '不在在货名单里',
+  'out-of-stock': '不在库存',
 });
 
 /** Where the row's name came from, said on the row. See the header note. */
 export const NAME_SOURCE_LABELS = Object.freeze({
-  [NAME_FROM_STOCK]: '名字来自 Pantry.md 里那一行',
-  [NAME_FROM_RECIPE]: '名字来自菜谱里那一格（Pantry.md 里没有对上的行）',
-  id: '两个来源都没有给出名字',
+  [NAME_FROM_STOCK]: '取自 Pantry.md',
+  [NAME_FROM_RECIPE]: '取自菜谱（Pantry.md 没有对上的行）',
+  id: '两个来源都没有名字',
 });
 
 /** A pantry line no tier could explain, as ONE pointer — not as an invented row. */
@@ -167,7 +167,7 @@ function recipeLinks(item) {
     { class: 'ing-recipes', dataset: { role: 'item-recipes', count: String(item.recipes.length) } },
     item.recipes.map((entry) =>
       el('a', {
-        class: 'recipe-row__link ing-recipe',
+        class: 'ing-recipe',
         href: `#/recipe/${encodeURIComponent(entry.noteName)}`,
         dataset: { role: 'recipe-link', note: entry.noteName },
         text: entry.noteName,
@@ -177,22 +177,57 @@ function recipeLinks(item) {
 }
 
 /**
- * One Pantry Item. The card is `recipe-row` because that is this app's ONE card
- * chrome and a second one would be a second set of border/radius/padding rules
- * to keep in step; the `ing-` classes below are the ingredient-specific parts.
+ * One Pantry Item, laid out like a `pwa-obsidian-daily` Pantry row: one
+ * divider row inside ONE card (`.ing-list`, the daily `.pantry-section`), name
+ * and a small state tag on the first line, and at most one small muted line
+ * under it. The provenance sentences are all still here, as `data-role` spans
+ * of that one line, because dropping them would be the silent merge the header
+ * note rules out; they are shortened, not removed.
  *
- * `data-*` carries the whole row as queryable state — id, stock state, name
- * source, recipe count — so the table this screen draws programmatically has a
- * second rendering of it that costs no bytes on the wire.
+ * `data-*` carries the whole row as queryable state — id, every merged id,
+ * stock state, name source, recipe count.
  */
 function itemRow(item) {
+  const notes = [
+    el('span', {
+      dataset: { role: 'item-name-source' },
+      text: NAME_SOURCE_LABELS[item.nameFrom] || NAME_SOURCE_LABELS.id,
+    }),
+    // The other source's name, shown and not merged. Empty when both sides
+    // agree or when there is no second name to show.
+    item.otherNames.length
+      ? el('span', {
+          dataset: { role: 'item-other-names', names: item.otherNames.join('|') },
+          text:
+            item.nameFrom === NAME_FROM_STOCK
+              ? `菜谱里写作：${item.otherNames.join('、')}`
+              : `Pantry.md 里写作：${item.otherNames.join('、')}`,
+        })
+      : null,
+    item.seasoningOnly === true
+      ? el('span', {
+          dataset: { role: 'item-seasoning' },
+          text: '只有调料格在用它',
+        })
+      : null,
+    // The in-the-house-but-in-no-recipe case, which is the half of the
+    // inventory the recipe-derived side can never produce and the reason this
+    // tab exists at all.
+    item.recipes.length === 0
+      ? el('span', {
+          dataset: { role: 'item-no-recipes' },
+          text: '菜谱里没有一道用它',
+        })
+      : null,
+  ].filter(Boolean);
   return el(
     'article',
     {
-      class: 'recipe-row ing-row',
+      class: `ing-row ing-row--${item.state}`,
       dataset: {
         role: 'ingredient',
         id: String(item.id),
+        ids: item.ids.join(','),
         state: item.state,
         nameFrom: item.nameFrom,
         recipes: String(item.recipes.length),
@@ -201,52 +236,38 @@ function itemRow(item) {
       },
     },
     [
-      el('p', { class: 'recipe-row__name', dataset: { role: 'item-name' }, text: item.name }),
-      el('p', { class: 'muted', dataset: { role: 'item-state' }, text: STATE_LABELS[item.state] }),
-      el('p', {
-        class: 'muted ing-source',
-        dataset: { role: 'item-name-source' },
-        text: NAME_SOURCE_LABELS[item.nameFrom] || NAME_SOURCE_LABELS.id,
-      }),
-      // The other source's name, shown and not merged. Empty when both sides
-      // agree or when there is no second name to show.
-      item.otherNames.length
-        ? el('p', {
-            class: 'muted ing-alias',
-            dataset: { role: 'item-other-names', names: item.otherNames.join('|') },
-            text:
-              item.nameFrom === NAME_FROM_STOCK
-                ? `菜谱里写作：${item.otherNames.join('、')}`
-                : `Pantry.md 里写作：${item.otherNames.join('、')}`,
-          })
-        : null,
-      item.seasoningOnly === true
-        ? el('p', {
-            class: 'muted',
-            dataset: { role: 'item-seasoning' },
-            text: '只有菜谱里的调料格在用它。',
-          })
-        : null,
-      // The in-the-house-but-in-no-recipe case, which is the half of the
-      // inventory the recipe-derived side can never produce and the reason this
-      // tab exists at all.
-      item.recipes.length === 0
-        ? el('p', {
-            class: 'muted',
-            dataset: { role: 'item-no-recipes' },
-            text: '在货，但现在的菜谱里没有一道用它。',
-          })
-        : recipeLinks(item),
+      el('div', { class: 'ing-row__main' }, [
+        el('span', { class: 'ing-name', dataset: { role: 'item-name' }, text: item.name }),
+        el('span', {
+          class: `ing-state ing-state--${item.state}`,
+          dataset: { role: 'item-state' },
+          text: STATE_LABELS[item.state],
+        }),
+      ]),
+      el('p', { class: 'ing-meta' }, notes),
+      item.recipes.length ? recipeLinks(item) : null,
     ],
   );
 }
 
+/** One card, a subheader per stock state, and a divider row per Pantry Item. */
 function listBody(index) {
-  return el(
-    'div',
-    { class: 'recipe-grid', dataset: { role: 'rows' } },
-    index.items.map(itemRow),
-  );
+  const children = [];
+  let last = null;
+  for (const item of index.items) {
+    if (item.state !== last) {
+      const count = index.items.filter((entry) => entry.state === item.state).length;
+      children.push(
+        el('div', { class: 'ing-subheader', dataset: { role: 'state-header', state: item.state } }, [
+          el('span', { text: STATE_LABELS[item.state] }),
+          el('span', { class: 'ing-subheader__count', text: String(count) }),
+        ]),
+      );
+      last = item.state;
+    }
+    children.push(itemRow(item));
+  }
+  return el('div', { class: 'ing-list', dataset: { role: 'rows' } }, children);
 }
 
 export function mount(root) {

@@ -51,3 +51,35 @@ def test_duplicate_names_return_honest_503(runtime_root: Path) -> None:
         response = client.get("/api/recipes")
         assert response.status_code == 503
         assert "duplicate_recipe_note_name" in response.text
+
+
+def test_kitchen_tip_flag_is_published_on_list_and_detail_and_false_for_dishes(
+    runtime_root: Path,
+) -> None:
+    settings = configured_tips(runtime_root)
+    (settings.vault_path / settings.recipes_root / "番茄炒蛋.md").write_text(
+        "---\n材料:\n  - 番茄\n---\n## 做法\n1. 炒\n"
+    )
+    with client_for(settings) as client:
+        listed = {n["noteName"]: n for n in client.get("/api/recipes").json()["recipes"]}
+        assert listed["预制croissant"]["kitchenTip"] is True
+        assert listed["番茄炒蛋"]["kitchenTip"] is False
+        assert client.get("/api/recipes/预制croissant").json()["recipe"]["kitchenTip"] is True
+        assert client.get("/api/recipes/番茄炒蛋").json()["recipe"]["kitchenTip"] is False
+
+
+def test_kitchen_tip_body_with_headings_and_lists_is_published_unaltered(
+    runtime_root: Path,
+) -> None:
+    """The server never renders Markdown: the client gets the vault's bytes."""
+    settings = configured_tips(runtime_root)
+    # The reader keeps the newline that closes the frontmatter, as the croissant
+    # fixture's BODY does, so the body starts with one.
+    body = "\n## 注意事项\n\n- 泡发 2 小时\n\t- 水别倒\n"
+    note_path = settings.vault_path / TIPS_ROOT / "泡发羊肚菌.md"
+    note_path.write_text(f"---\ntags: [技巧]\n---{body}")
+    with client_for(settings) as client:
+        note = client.get("/api/recipes/泡发羊肚菌").json()["recipe"]
+    assert note["kitchenTip"] is True
+    assert note["steps"] == body
+    assert note["ingredients"] == []

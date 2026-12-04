@@ -2107,3 +2107,83 @@ test('offline: the 撤销 control is disabled and sends nothing', async () => {
   unmount();
   dom.restore();
 });
+
+/* ==========================================================================
+   Kitchen tips: a list section of their own, and Markdown in the detail
+   ========================================================================== */
+
+const TIP_BODY = '## 注意事项\n\n- 提前一晚解冻\n- 350F 烤 **20** 分钟\n\t- 凉 10 分钟\n';
+
+test('a kitchen tip is a badged row in its OWN section, apart from the dishes', async () => {
+  const dom = install();
+  const dish = recipe('番茄炒蛋', [slot(0, { matchMethod: 'exact', pantryItemId: 1, inStock: true })]);
+  const tip = recipe('泡发羊肚菌', [], { kitchenTip: true, notePath: 'Hobbies/做饭/厨房技巧/泡发羊肚菌.md' });
+  setResponder((url) =>
+    url.includes('/api/session') ? json(sessionBody()) : json(listPayload([tip, dish])),
+  );
+  const unmount = mountHome(dom.root);
+  await settle();
+
+  assert.deepEqual(dom.byData('rows')[0].querySelectorAll('.recipe-row').map((n) => n.dataset.note), ['番茄炒蛋']);
+  const tips = dom.byData('tip-rows')[0].querySelectorAll('.recipe-row');
+  assert.deepEqual(tips.map((n) => n.dataset.note), ['泡发羊肚菌']);
+  assert.equal(tips[0].dataset.kind, 'tip');
+  assert.equal(textOf(dom.byData('tip-badge')[0]), '技巧');
+  assert.match(textOf(dom.byData('tips-header')[0]), /厨房技巧 · 1/);
+  // A tip with no Ingredients prints no "0/0 ingredients found" sentence.
+  assert.equal(tips[0].querySelectorAll('[data-role="headline"]').length, 0);
+  // Nothing dropped: both notes are rows.
+  assert.equal(dom.byData('recipe').length, 2);
+  unmount();
+  dom.restore();
+});
+
+test('without any kitchen tip the list has no section header and no badge', async () => {
+  const dom = install();
+  const dish = recipe('番茄炒蛋', [slot(0, { matchMethod: 'exact', pantryItemId: 1, inStock: true })]);
+  setResponder((url) =>
+    url.includes('/api/session') ? json(sessionBody()) : json(listPayload([dish])),
+  );
+  const unmount = mountHome(dom.root);
+  await settle();
+  assert.equal(dom.byData('tips-header').length, 0);
+  assert.equal(dom.byData('tip-badge').length, 0);
+  unmount();
+  dom.restore();
+});
+
+test('a kitchen-tip detail renders its Markdown: headings, nested lists, emphasis — no literal ## or -', async () => {
+  const dom = install();
+  setResponder((url) => {
+    if (url.includes('/api/session')) return json(sessionBody());
+    return json(detailBody({ noteName: '泡发羊肚菌', kitchenTip: true, steps: TIP_BODY, tools: [] }));
+  });
+  const unmount = mountRecipe(dom.root, { basename: '泡发羊肚菌' });
+  await settle();
+
+  const steps = dom.byData('steps')[0];
+  assert.equal(steps.dataset.format, 'markdown');
+  const headings = steps.querySelectorAll('h3');
+  assert.equal(headings.length, 1);
+  assert.equal(textOf(headings[0]), '注意事项');
+  assert.equal(steps.querySelectorAll('li').length, 3);
+  assert.equal(steps.querySelectorAll('ul').length, 2, 'the tab-indented item is a NESTED list');
+  assert.equal(textOf(steps.querySelectorAll('strong')[0]), '20');
+  const text = textOf(steps);
+  assert.ok(!text.includes('##'), `a literal ## survived: ${text}`);
+  assert.ok(!/^\s*-\s/m.test(text), `a literal list marker survived: ${text}`);
+  unmount();
+  dom.restore();
+});
+
+test('a dish detail keeps its body VERBATIM even when it contains Markdown-looking text', async () => {
+  const dom = install();
+  respondRecipe();
+  const unmount = mountRecipe(dom.root, { basename: '盐焗鸡' });
+  await settle();
+  const steps = dom.byData('steps')[0];
+  assert.equal(steps.dataset.format, undefined);
+  assert.equal(steps.textContent, '\n- 腌制\n- 烤 40 分钟');
+  unmount();
+  dom.restore();
+});

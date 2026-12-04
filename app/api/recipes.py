@@ -601,6 +601,11 @@ class _Context:
             else None,
             "ingredients": slots,
             "tools": list(note.tools),
+            # A technique note from the kitchen-tips root, not a dish: the list
+            # files it in its own section and the detail renders its body as
+            # Markdown. Published as a fact about the note, never inferred from
+            # its name or path on the client.
+            "kitchenTip": note.kitchen_tip,
         }
         if include_body:
             body["steps"] = note.steps

@@ -143,11 +143,49 @@ function recipeRow(recipe, { strict, debug }) {
   ]);
 }
 
+/** A kitchen-tip row: a technique note, not a dish, so it has a `技巧` badge. */
+function tipRow(recipe, { strict, debug }) {
+  const slots = scoredSlots(recipe.ingredients || [], strict);
+  const hasIngredients = slots.length > 0;
+  return el('article', {
+    class: 'recipe-row recipe-row--tip',
+    dataset: { role: 'recipe', kind: 'tip', note: recipe.noteName, found: String(recipe.found), total: String(recipe.total) },
+  }, [
+    el('a', {
+      class: 'recipe-row__link',
+      href: `#/recipe/${encodeURIComponent(recipe.noteName)}`,
+      dataset: { role: 'recipe-link', note: recipe.noteName },
+    }, [
+      el('span', { class: 'recipe-row__name' }, [
+        el('span', { class: 'badge badge--tip', dataset: { role: 'tip-badge' }, text: '技巧' }),
+        recipe.noteName,
+      ]),
+      // A tip need not declare Ingredients; "0/0 ingredients found" under one
+      // would be a sentence about a list that does not exist.
+      hasIngredients
+        ? el('p', { class: 'recipe-row__headline', dataset: { role: 'headline' }, text: headline({ ingredients: slots, strict }) })
+        : null,
+    ]),
+    hasIngredients ? chipRow({ ingredients: slots, strict, debug }) : null,
+  ]);
+}
+
 function listBody(recipes, options) {
   // §9.13.3's comparator, imported. `sortRecipes` returns a new array in a new
   // order and filters nothing; there is no threshold below this line.
-  return el('div', { class: 'recipe-grid', dataset: { role: 'rows' } },
-    sortRecipes(recipes).map((recipe) => recipeRow(recipe, options)));
+  // Dishes and kitchen tips are split AFTER sorting, so each group keeps the
+  // comparator's order and nothing is dropped.
+  const sorted = sortRecipes(recipes);
+  const dishes = sorted.filter((recipe) => recipe.kitchenTip !== true);
+  const tips = sorted.filter((recipe) => recipe.kitchenTip === true);
+  const grid = el('div', { class: 'recipe-grid', dataset: { role: 'rows' } },
+    dishes.map((recipe) => recipeRow(recipe, options)));
+  if (!tips.length) return grid;
+  return el('div', { dataset: { role: 'list' } }, [
+    grid,
+    el('h3', { class: 'list-section', dataset: { role: 'tips-header', count: String(tips.length) }, text: `厨房技巧 · ${tips.length}` }),
+    el('div', { class: 'recipe-grid', dataset: { role: 'tip-rows' } }, tips.map((recipe) => tipRow(recipe, options))),
+  ]);
 }
 
 function offlineNotice() {

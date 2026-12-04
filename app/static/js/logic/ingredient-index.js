@@ -47,6 +47,18 @@
  * it carries ids — that combination is contradictory, and resolving it towards
  * "in stock" is the direction that makes a wrong answer look right.
  *
+ * **ONE PANTRY.MD LINE IS ONE ROW, EVEN WHEN THE JOIN HOLDS TWO CATALOG IDS.**
+ * `app/pantry/stock.py` deliberately keeps BOTH catalog rows when two share a
+ * normalized key (a re-ingested product: `organic 1% milk` is ids 90 and 116),
+ * because "I have milk" cannot say which purchase record is meant — that is the
+ * right answer for the stock set and for the 调试 provenance. It is the wrong
+ * answer for a LIST of what is in the house: both ids carry the same line text,
+ * so one row per id painted the same `365 By Whole Foods Market, Organic 1%
+ * Milk` twice. Ids that one stock line names together are therefore merged into
+ * one row (union-find, so a chain 1+2 / 2+3 is one row too). The row keeps every
+ * id in `ids`, is keyed by the lowest, and unions the recipes of all of them —
+ * nothing is dropped, and the payload and the join are untouched.
+ *
  * **NOTHING IS FILTERED OUT, IN STOCK OR NOT.** D4's rule is that a `0/6` recipe
  * is a first-class row, and the same reasoning applies here from the other
  * side: an item a recipe needs and the house does not have is precisely the row
@@ -126,6 +138,76 @@ function slotRef(recipe, slot) {
     matchMethod: slot.matchMethod,
     inStock: Boolean(slot.inStock),
   };
+}
+
+/**
+ * Fold the Pantry Items one resolved stock line names together into one. Returns
+ * a new array of items; the inputs are not mutated beyond what `touch` built.
+ */
+function mergeCoClaimedItems(byId, lines) {
+  const parent = new Map();
+  const find = (id) => {
+    let root = id;
+    while (parent.has(root) && parent.get(root) !== root) root = parent.get(root);
+    return root;
+  };
+  for (const line of lines) {
+    if ((line && line.stockJoinState) === 'unresolved') continue;
+    const ids = (Array.isArray(line && line.pantryItemIds) ? line.pantryItemIds : []).filter(
+      (id) => byId.has(id),
+    );
+    for (const id of ids) if (!parent.has(id)) parent.set(id, id);
+    for (let i = 1; i < ids.length; i += 1) {
+      const a = find(ids[0]);
+      const b = find(ids[i]);
+      // The lowest id is the root, so the row key never depends on line order.
+      if (a !== b) parent.set(Math.max(a, b), Math.min(a, b));
+    }
+  }
+  const groups = new Map();
+  for (const [id, item] of byId) {
+    const root = find(id);
+    if (!groups.has(root)) groups.set(root, []);
+    groups.get(root).push(item);
+  }
+  return [...groups.entries()].map(([root, members]) => {
+    const sorted = [...members].sort((a, b) => a.id - b.id);
+    const first = sorted[0];
+    if (sorted.length === 1) return { ...first, ids: [first.id] };
+    const stockLines = [];
+    const seenLines = new Set();
+    const byRecipe = new Map();
+    const recipeNames = [];
+    let seasoningOnly = null;
+    for (const member of sorted) {
+      for (const line of member.stockLines) {
+        if (seenLines.has(line.lineIndex)) continue;
+        seenLines.add(line.lineIndex);
+        stockLines.push(line);
+      }
+      for (const [noteName, entry] of member.byRecipe) {
+        const existing = byRecipe.get(noteName);
+        if (existing) existing.slots.push(...entry.slots);
+        else byRecipe.set(noteName, { ...entry, slots: [...entry.slots] });
+      }
+      for (const name of member.recipeNames) if (!recipeNames.includes(name)) recipeNames.push(name);
+      if (member.seasoningOnly !== null) {
+        seasoningOnly = seasoningOnly === null ? member.seasoningOnly : seasoningOnly && member.seasoningOnly;
+      }
+    }
+    return {
+      id: root,
+      ids: sorted.map((member) => member.id),
+      name: null,
+      nameFrom: null,
+      otherNames: [],
+      state: sorted.some((member) => member.state === IN_STOCK) ? IN_STOCK : OUT_OF_STOCK,
+      stockLines,
+      byRecipe,
+      seasoningOnly,
+      recipeNames,
+    };
+  });
 }
 
 /**
@@ -210,7 +292,9 @@ export function buildIngredientIndex(payload) {
     }
   }
 
-  const items = [...byId.values()].map((item) => {
+  const merged = mergeCoClaimedItems(byId, lines);
+
+  const items = merged.map((item) => {
     // The stock line the user wrote, earliest line first — the note's own order
     // is the order they are looking for a line in.
     const linesByPosition = [...item.stockLines].sort(
@@ -234,6 +318,7 @@ export function buildIngredientIndex(payload) {
     const itemSlots = recipes.reduce((total, entry) => total + entry.slots.length, 0);
     return {
       id: item.id,
+      ids: item.ids,
       name,
       nameFrom,
       otherNames,

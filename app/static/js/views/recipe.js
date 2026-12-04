@@ -78,6 +78,7 @@ import {
 } from '../router.js?v=__APP_VERSION__';
 import { isDebugEnabled } from '../prefs.js?v=__APP_VERSION__';
 import { el, trackScroll } from '../dom.js?v=__APP_VERSION__';
+import { markdownBody } from '../markdown-view.js?v=__APP_VERSION__';
 import { chipRow, scoredSlots } from '../chips.js?v=__APP_VERSION__';
 import { SHORTLIST_ADD, writeIntent } from '../domain-intents.js?v=__APP_VERSION__';
 import { headline } from '../logic/format.js?v=__APP_VERSION__';
@@ -1068,16 +1069,23 @@ export function mount(root, params = {}) {
           toolsSlot.textContent = '';
           toolsSlot.appendChild(toolsPanel(recipe.tools || []));
           stepsSlot.textContent = '';
-          stepsSlot.appendChild(
-            el('div', {
-              class: 'steps',
-              dataset: { role: 'steps' },
-              // The note body VERBATIM: the vault's own bytes, through
-              // textContent, with `white-space: pre-wrap`. Never re-wrapped,
-              // never re-ordered, never re-typed as a list this app invented.
-              text: recipe.steps || '',
-            }),
-          );
+          // A kitchen-tip note is free-form Markdown, not the recipe template:
+          // paint its headings and lists. A dish keeps the vault's own bytes,
+          // verbatim, because that body is a template the user numbers by hand.
+          if (recipe.kitchenTip === true) {
+            stepsSlot.appendChild(markdownBody(recipe.steps || ''));
+          } else {
+            stepsSlot.appendChild(
+              el('div', {
+                class: 'steps',
+                dataset: { role: 'steps' },
+                // The note body VERBATIM: the vault's own bytes, through
+                // textContent, with `white-space: pre-wrap`. Never re-wrapped,
+                // never re-ordered, never re-typed as a list this app invented.
+                text: recipe.steps || '',
+              }),
+            );
+          }
           historySlot.textContent = '';
           loadedRecipe = recipe;
           pendingCookDates = Array.isArray(recipe.pendingCookDates) ? recipe.pendingCookDates : [];

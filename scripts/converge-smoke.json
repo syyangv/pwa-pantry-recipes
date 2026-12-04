@@ -42,7 +42,7 @@
         "strict"
       ],
       "array_item_keys": {
-        "recipes": ["found", "ingredients", "lastCooked", "noteName", "notePath", "tools", "total"]
+        "recipes": ["found", "ingredients", "kitchenTip", "lastCooked", "noteName", "notePath", "tools", "total"]
       },
       "array_item_nested_keys": {
         "recipes": {

@@ -204,27 +204,59 @@ test('a miss that somehow carries ids still does not set in-stock', () => {
   assert.equal(index.unresolvedLines.length, 1);
 });
 
-test('the duplicate-name join publishes BOTH items, and neither wins', () => {
+test('the duplicate-name join (ids 90 + 116, ONE Pantry.md line) is ONE row, and keeps both ids', () => {
   const index = buildIngredientIndex(payload([]));
-  const first = byId(index, 90);
-  const second = byId(index, 116);
-  assert.ok(first && second, 'a duplicate-name join lost one of its two ids');
-  // Same line on both, because the line really does name both. A winner picked by
-  // insertion order is the one failure a name lookup must never have.
-  assert.equal(first.stockLines[0].lineIndex, 372);
-  assert.equal(second.stockLines[0].lineIndex, 372);
-  assert.equal(first.name, second.name);
-  assert.equal(first.state, IN_STOCK);
-  assert.equal(second.state, IN_STOCK);
+  const milk = index.items.filter((item) => item.stockLines.some((line) => line.lineIndex === 372));
+  // Regression: two ids on one line used to paint the same name twice.
+  assert.equal(milk.length, 1, 'one Pantry.md line must be exactly one row');
+  assert.deepEqual(milk[0].ids, [90, 116], 'neither catalog id may be dropped');
+  assert.equal(milk[0].id, 90, 'the row is keyed by the lowest id');
+  assert.equal(milk[0].name, '365 By Whole Foods Market, Organic 1% Milk, 32 Fl Oz');
+  assert.equal(milk[0].state, IN_STOCK);
+  assert.equal(milk[0].stockLines.length, 1);
+  const names = index.items.map((item) => item.name);
+  assert.equal(new Set(names).size, names.length, 'no two rows may carry the same name here');
+});
+
+test('recipes that use EITHER duplicate id land on the one merged row, once each', () => {
+  const index = buildIngredientIndex(
+    payload([
+      recipe('燕麦粥', [slot({ index: 0, pantryItemId: 90, inStock: true })]),
+      recipe('奶茶', [
+        slot({ index: 0, pantryItemId: 116, inStock: true }),
+        slot({ index: 1, pantryItemId: 90, inStock: true }),
+      ]),
+    ]),
+  );
+  const milk = byId(index, 90);
+  assert.equal(byId(index, 116), undefined, 'the higher id must not be a second row');
+  assert.deepEqual(milk.recipes.map((entry) => entry.noteName), ['燕麦粥', '奶茶']);
+  // 奶茶 names both ids: ONE recipe entry carrying both slots, not two links.
+  assert.equal(milk.recipes[1].slots.length, 2);
+  assert.equal(milk.slotCount, 3);
+  assert.equal(index.counts.items, index.items.length);
+});
+
+test('a chain of shared lines (1+2, then 2+3) is one row, and unrelated ids stay apart', () => {
+  const line = (lineIndex, ids) => ({
+    lineIndex, section: '1', text: `line ${lineIndex}`, core: `core ${lineIndex}`,
+    stockJoinState: 'joined', tier: 2, pantryItemIds: ids,
+  });
+  const index = buildIngredientIndex(
+    payload([], {
+      stockJoin: { lineCount: 3, unjoinedCount: 0, tierCounts: {}, guidance: '', lines: [line(1, [3, 2]), line(2, [1, 2]), line(3, [7])] },
+    }),
+  );
+  assert.deepEqual(index.items.map((item) => item.ids), [[1, 2, 3], [7]]);
 });
 
 test('an in-stock item no recipe uses is KEPT and counted', () => {
   const index = buildIngredientIndex(payload([]));
-  // 90 and 116 are on the shelf and in no recipe. This is the half of the
+  // 90 and 116 (one row) are on the shelf and in no recipe. This is the half of the
   // inventory a recipe-derived view can never produce, and it is the reason this
   // tab is not just the recipe list transposed.
-  assert.equal(index.counts.inStock, 3); // 83, 90, 116
-  assert.equal(index.counts.inStockWithoutRecipe, 3);
+  assert.equal(index.counts.inStock, 2); // 83, and 90+116 as ONE row
+  assert.equal(index.counts.inStockWithoutRecipe, 2);
   assert.ok(byId(index, 90).recipes.length === 0);
 });
 
@@ -235,9 +267,9 @@ test('nothing is filtered: an item you do NOT have is still a row', () => {
   // D4 makes a 0/6 recipe a first-class row; the same rule from the other side.
   // An item a recipe needs and the house lacks is the row someone opens this tab
   // to find, so there is no "in stock only" filter anywhere in this module — and
-  // the three stock-only rows are here too, because the fixture still has its
-  // Pantry.md lines.
-  assert.equal(index.items.length, 4);
+  // the two stock-only rows (83, and 90+116 merged) are here too, because the
+  // fixture still has its Pantry.md lines.
+  assert.equal(index.items.length, 3);
   assert.equal(byId(index, 999).state, OUT_OF_STOCK);
   assert.deepEqual(byId(index, 999).recipes.map((entry) => entry.noteName), ['煮菜菜']);
 });
@@ -271,20 +303,21 @@ test('the order is in-stock first, then code point, then id', () => {
       ]),
     ]),
   );
-  // 83/90/116 are in stock from the lines; the three recipe-only items are not.
+  // 83 and 90+116 (one row) are in stock from the lines; the three recipe-only
+  // items are not.
   // Inside the in-stock group the order is by NAME, and `365 By Whole Foods…`
   // (leading '3', code point 51) sorts before `空心菜嫩苗` — code-point order, not
   // a locale's, so the rendered order cannot depend on the device.
   assert.deepEqual(
     index.items.map((item) => item.id),
-    [90, 116, 83, 502, 500, 501],
+    [90, 83, 502, 500, 501],
   );
   // Code point, not locale: `localeCompare` would make the rendered order
   // depend on the device's locale, which is the reason `logic/sort.js` avoids it.
   // So 'A' (65) < 'Z' (90) < 'a' (97) — a locale would interleave the case
   // variants, and three rows whose names differ only in case would reorder
   // themselves when the phone's language changed.
-  assert.deepEqual(index.items.slice(3).map((item) => item.name), ['Abalone', 'Zucchini', 'apples']);
+  assert.deepEqual(index.items.slice(2).map((item) => item.name), ['Abalone', 'Zucchini', 'apples']);
 });
 
 test('seasoningOnly is a claim about slots, and is null when there are none', () => {
@@ -311,9 +344,9 @@ test('counts are the numbers the header line prints', () => {
   // The unresolved slot is not counted as a slot of any item — a slot with no
   // Pantry Item is a slot no ingredient row can be built from.
   assert.equal(index.counts.slots, 1);
-  assert.equal(index.counts.items, 3); // 83, 90, 116
-  assert.equal(index.counts.inStock, 3);
-  assert.equal(index.counts.inStockWithoutRecipe, 2); // 90 and 116
+  assert.equal(index.counts.items, 2); // 83, and 90+116 as one row
+  assert.equal(index.counts.inStock, 2);
+  assert.equal(index.counts.inStockWithoutRecipe, 1); // 90+116
   assert.equal(index.counts.stockLines, 3);
   assert.equal(index.counts.unresolvedLines, 1);
 });

@@ -281,7 +281,7 @@ test('a row shows the Pantry.md name, the in-stock state, and the recipe links',
   const { dom, unmount, rows } = await render({ recipes: MIXED });
   try {
     // 83 (both sides), 90 and 116 (stock only), 999 (recipe only).
-    assert.equal(rows.length, 4);
+    assert.equal(rows.length, 3);
     const greens = rows.find((node) => node.dataset.id === '83');
     assert.ok(greens, 'the 空心菜 row is missing');
     // The user's own line leads, because there is no canonical_name in this
@@ -358,17 +358,18 @@ test('an item the house does NOT have is still a row', async () => {
   }
 });
 
-test('the duplicate-name join shows BOTH ids as two rows, not one winner', async () => {
+test('the duplicate-name join (ids 90 + 116, one Pantry.md line) renders as ONE row', async () => {
   const { dom, unmount, rows } = await render({ recipes: MIXED });
   try {
-    // §9.13.4: a name lookup that picked a winner by insertion order is the one
-    // failure `app/pantry/stock.py` forbids.
-    const both = rows.filter((node) => node.dataset.id === '90' || node.dataset.id === '116');
-    assert.equal(both.length, 2);
-    assert.deepEqual(
-      both.map((node) => node.dataset.id),
-      ['90', '116'],
-    );
+    // Regression for the user's screenshot: `365 By Whole Foods Market, Organic
+    // 1% Milk` rendered twice. The join keeps both ids (§9.13.4); the LIST does
+    // not draw a row per id.
+    const milk = rows.filter((node) => node.dataset.ids.split(',').includes('116'));
+    assert.equal(milk.length, 1);
+    assert.equal(milk[0].dataset.ids, '90,116', 'the merged row must still carry both ids');
+    assert.equal(rows.filter((node) => node.dataset.id === '116').length, 0);
+    const names = rows.map((node) => node.querySelector('[data-role="item-name"]').textContent);
+    assert.equal(new Set(names).size, names.length, `a name rendered twice: ${names.join(' | ')}`);
   } finally {
     unmount();
     dom.restore();
@@ -505,7 +506,7 @@ test('offline says so, and a failed poll keeps the last good paint', async () =>
       dom.root.querySelector('[data-role="offline"]'),
       'the offline banner is missing',
     );
-    assert.equal(rows.length, 4, 'the offline paint lost the rows it already had');
+    assert.equal(rows.length, 3, 'the offline paint lost the rows it already had');
   } finally {
     unmount();
     dom.restore();
@@ -577,8 +578,8 @@ test('the panel says the two tabs read one endpoint, and the meta line shows the
     // open, and two screens printing different ages for one pantry would be a lie
     // about one of them.
     assert.match(meta, /库存最长 30 秒未更新/);
-    assert.match(meta, /4 行食材，其中在货 3/);
-    assert.match(meta, /在货但没有菜谱用它 2/);
+    assert.match(meta, /3 行食材，其中在货 2/);
+    assert.match(meta, /在货但没有菜谱用它 1/);
   } finally {
     unmount();
     dom.restore();
