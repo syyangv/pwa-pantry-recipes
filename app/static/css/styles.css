@@ -765,7 +765,8 @@ code {
 /* --- The 食材 list ---------------------------------------------------------
  * Same density as `pwa-obsidian-daily`'s Pantry tab, deliberately: ONE card
  * (that app's `.pantry-section`: elevated bg, 1px border, card radius,
- * overflow hidden), a small bold subheader per stock state
+ * overflow hidden) with a header row (`.pantry-section-header` -> `.ing-header`),
+ * a small bold subheader per stock state
  * (`.pantry-subheader`), and divider rows at `.88rem` / `1.35` with ~`.22rem`
  * of vertical padding (`.pantry-item`). The old per-item `recipe-row` card
  * (12px padding, a 44px link, four stacked paragraphs) made one jar a screenful.
@@ -775,13 +776,55 @@ code {
  * the row above them is the tap-safe reading surface and a link is a shortcut.
  * `overflow-wrap: anywhere` on the name, because a Pantry.md line is the
  * user's own free text and a long one must wrap rather than widen the card. */
+/* The card is the `.panel` itself, flattened to zero padding; `.ing-list` is
+ * only a wrapper. Giving both a surface is what drew the double border. */
+.panel--flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+.ing-header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.6rem 0.85rem 0.35rem;
+}
+
+.ing-header h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.ing-header__count {
+  margin-left: auto;
+  color: var(--fg-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The count line and every non-list child (loading, empty, error, 503 panel,
+ * offline notice, the unjoined pointer) sit inside the card's gutter. */
+.panel--flush .ing-meta-line {
+  margin: 0;
+  padding: 0 0.85rem 0.35rem;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.panel--flush .ing-meta-line:empty {
+  display: none;
+}
+
+.panel--flush [data-role='banner']:not(:empty),
+.panel--flush [data-role='body'] > :not(.ing-list) {
+  margin: 0;
+  padding: 0.5rem 0.85rem 0.85rem;
+}
+
 .ing-list {
   margin: 0;
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  overflow: hidden;
 }
 
 .ing-subheader {

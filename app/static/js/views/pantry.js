@@ -128,20 +128,13 @@ export const UNRESOLVED_POINTER =
   '另外有 {count} 行库存是三层阶梯都没对上的，所以这一屏没有把它们算成任何一行食材。' +
   '这不是“家里没有”的证据。要看每一行、去修它，去「更多 → 溯源」。';
 
-/** `sha256:…` -> a 12-char prefix. A revision, not a path and not a URL. */
-function shortRevision(revision) {
-  const text = String(revision || '');
-  const hex = text.includes(':') ? text.slice(text.indexOf(':') + 1) : text;
-  return hex ? hex.slice(0, 12) : '—';
-}
-
 function metaLine(payload, counts) {
+  // ONE short muted line, like daily's Pantry tab: the item total is in the
+  // card header, so this is only the in-stock split and the non-zero badges.
+  // Revisions and the TTL are developer facts; `#/more → 溯源` prints them.
   const parts = [
-    `${counts.items} 行食材，其中在货 ${counts.inStock}`,
+    `在货 ${counts.inStock}`,
     `在货但没有菜谱用它 ${counts.inStockWithoutRecipe}`,
-    `库存版本 ${shortRevision(payload.stockRevision)}`,
-    `目录版本 ${shortRevision(payload.catalogRevision)}`,
-    `库存最长 ${STOCK_TTL_SECONDS} 秒未更新`,
   ];
   // Only the non-zero counters, for the same reason home.js does it: a "0
   // unresolved" badge on every screen trains the eye to skip the number that
@@ -291,18 +284,17 @@ export function mount(root) {
    * one-line loading state about 16px tall, so a 640px Back offset CLAMPS. */
   const resumeTop = readViewState().scrollTop;
 
-  const meta = el('p', { class: 'muted', dataset: { role: 'meta' } });
+  const meta = el('p', { class: 'muted ing-meta-line', dataset: { role: 'meta' } });
+  const count = el('span', { class: 'ing-header__count', dataset: { role: 'count' } });
   const banner = el('div', { dataset: { role: 'banner' } });
   const body = el('div', { dataset: { role: 'body' } }, [loadingState('正在读库存和菜谱…')]);
-  const panel = el('section', { class: 'panel', dataset: { view: 'pantry' } }, [
-    el('h2', { text: '家里有什么' }),
-    el('p', {
-      class: 'muted',
-      dataset: { role: 'view-note' },
-      text:
-        '这一屏只画已经在正常响应里的东西：和「菜谱」读的是同一个接口，' +
-        '没有第二个接口，也没有 ?debug=1。两个页签不会对同一瓶酱说出不同的话。',
-    }),
+  // ONE card: `.panel` is the only surface (`.panel--flush` drops its padding so
+  // the rows sit edge to edge), and `.ing-list` inside it is a plain wrapper.
+  const panel = el('section', { class: 'panel panel--flush', dataset: { view: 'pantry' } }, [
+    el('div', { class: 'ing-header', dataset: { role: 'header' } }, [
+      el('h2', { text: '家里有什么' }),
+      count,
+    ]),
     meta,
     banner,
     body,
@@ -322,6 +314,7 @@ export function mount(root) {
     payload = next;
     const index = buildIngredientIndex(next);
     meta.textContent = metaLine(next, index.counts);
+    count.textContent = String(index.counts.items);
     banner.textContent = '';
     if (navigator.onLine === false) banner.appendChild(offlineNotice());
     body.textContent = '';
@@ -363,6 +356,7 @@ export function mount(root) {
 
   function paintFailure(error) {
     body.textContent = '';
+    count.textContent = '';
     if (isSourceUnavailable(error)) {
       // F1's fail-closed state, #21's panel, imported. A 503 body is exactly
       // `{requestId, code}`: there is no `recipes` key to group, so an empty

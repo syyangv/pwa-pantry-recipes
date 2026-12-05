@@ -569,17 +569,32 @@ test('unmount() stops the poll and the online listener', async () => {
   dom.restore();
 });
 
-test('the panel says the two tabs read one endpoint, and the meta line shows the age', async () => {
+test('the 食材 view is ONE card: a header row with the count, a short meta line, no QA paragraph', async () => {
   const { dom, unmount } = await render({ recipes: MIXED });
   try {
-    assert.match(textOf(dom.root.querySelector('[data-role="view-note"]')), /同一个接口/);
+    const panel = dom.root.querySelector('[data-view="pantry"]');
+    assert.ok(panel, 'the panel is missing');
+    // The developer-copy paragraph is gone, in any wording.
+    assert.equal(dom.root.querySelector('[data-role="view-note"]'), null);
+    assert.ok(!textOf(panel).includes('同一个接口'), 'the QA paragraph came back');
+    // The header row: title + the item total.
+    const header = dom.root.querySelector('[data-role="header"]');
+    assert.match(textOf(header), /家里有什么/);
+    assert.equal(textOf(dom.root.querySelector('[data-role="count"]')), '3');
+    // ONE card surface: the panel is the card, the list inside it is not.
+    assert.match(panel.className, /\bpanel\b/);
+    assert.match(panel.className, /\bpanel--flush\b/);
+    const list = dom.root.querySelector('[data-role="rows"]');
+    assert.equal(list.className, 'ing-list');
+    // Subheaders and rows are DIRECT children of that one list: no inner card.
+    for (const child of list.childNodes) {
+      assert.match(child.className, /^ing-(subheader|row)\b/, `nested wrapper: ${child.className}`);
+    }
     const meta = textOf(dom.root.querySelector('[data-role="meta"]'));
-    // F11's 30 s TTL, printed: the user edits tasks in Obsidian while this tab is
-    // open, and two screens printing different ages for one pantry would be a lie
-    // about one of them.
-    assert.match(meta, /库存最长 30 秒未更新/);
-    assert.match(meta, /3 行食材，其中在货 2/);
+    assert.match(meta, /在货 2/);
     assert.match(meta, /在货但没有菜谱用它 1/);
+    // Developer facts do not belong on this line.
+    assert.ok(!/版本|秒未更新/.test(meta), `meta line is developer copy: ${meta}`);
   } finally {
     unmount();
     dom.restore();
