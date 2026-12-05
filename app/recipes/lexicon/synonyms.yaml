@@ -118,7 +118,7 @@ synonyms:
     match: [鲭鱼, 青花鱼, 鲅鱼]
     families: ["1.2", "1.2m", "2"]
   - canonical: Clam
-    match: [花蛤, 蛤蜊]
+    match: [花蛤, 蛤蜊, 花蛤肉, 蛤蜊肉, clams]
     families: ["1.2", "1.2m", "1.2s", "2"]
   - canonical: "Chicken Wing"
     match: [鸡翅, 鸡翅膀, "Chicken Wings"]
@@ -138,6 +138,9 @@ synonyms:
   - canonical: Stracciatella
     match: [奶酪]
     families: ["1.1", "1.1d", "1.2"]
+  - canonical: "Matcha Green Tea Powder"
+    match: [抹茶粉]
+    families: ["2"]
   - canonical: Lemon
     match: [柠檬]
     families: ["1.1", "1.1f", "1.2"]
