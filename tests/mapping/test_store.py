@@ -92,7 +92,7 @@ REAL_SLOT_COUNT: Final = 32
 #: 176-row candidate universe. Restated here so a matcher change that moves the
 #: corpus is a visible failure in this file rather than a quiet drift in a count
 #: nobody wrote down twice.
-REAL_RESOLVED: Final = 9
+REAL_RESOLVED: Final = 10
 
 # --- harness ---------------------------------------------------------------
 
@@ -375,13 +375,10 @@ def test_the_committed_corpus_does_not_collide(
 
     # The two closest calls, spelled out. "The constraint never fired" is only
     # evidence if the constraint could have.
-    # `花蛤拌饭`: `Clam` and `🍄/香菇` and `🌶️/Shishito` all miss, `空心菜` hits 83.
-    # `Clam` is *not* 143 — the segment guard refuses both 143 and 161, and the
-    # matcher's own measured table says so. The ticket's parenthetical
-    # ("Clam→143") is not what the shipped ladder does, and it is not a defect in
-    # it: fewer resolutions is strictly safer for a uniqueness constraint.
+    # `花蛤拌饭`: `Clam` and `空心菜` hit distinct rows (143 and 83); the
+    # middle two slots still miss. The prepared rice kit is not raw clam meat.
     assert [row.pantry_item_id for row in _rows_for(store, "fake/花蛤拌饭.md")] == [
-        None,
+        143,
         None,
         None,
         83,
@@ -912,7 +909,7 @@ def test_a_renumbered_catalog_id_is_detected_and_re_resolved(
     # a new id. That is the silent wrong pointer this whole section exists for.
     catalog_box.snapshot = build_snapshot([(9_999, "空心菜嫩苗 0.95-1.05 磅", "1.1", "[]", None)])
 
-    # Every one of the nine resolved rows is now stale, because the replacement
+    # Every resolved row is now stale, because the replacement
     # catalog has one row in it.
     stale = _run(store.stale_rows)
     assert len(stale) == REAL_RESOLVED
