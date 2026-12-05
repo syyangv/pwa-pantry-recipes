@@ -328,7 +328,6 @@ REVIEWED_GUARD_REFUSALS: Final[frozenset[tuple[str, int]]] = frozenset(
         ("芝麻油", 25),      # 好丽友 高笑美芝麻饼干
         ("芝麻油", 66),      # 思念 黑芝麻开心果玉汤圆
         ("芝麻油", 102),     # 芝麻烧饼
-        ("Clam", 143),       # YABA 花蛤肉 — 花蛤 is a fragment of 花蛤肉
         ("Clam", 161),       # Umji's 蛤蜊拌饭套餐 — 蛤蜊 is a fragment
         ("西兰花", 154),     # Forward Greens Micro Broccoli — family 1.1, not 1.2
         ("鸡蛋", 86),        # 爆浆咸蛋黄肉松流沙可頌 — 蛋 in 蛋黄
@@ -627,10 +626,10 @@ def test_every_row_either_guard_refuses_is_a_reviewed_flavour_descriptor() -> No
     # And the spec's own six are inside it.
     spec_pairs = {(raw, row_id) for raw, ids in SPEC_ROWS.items() for row_id in ids}
     assert spec_pairs <= refused_by_a_guard
-    assert len(refused_by_a_guard) == 20
+    assert len(refused_by_a_guard) == 19
     # Every refusal carries a guard reason, and the split is the interesting part:
-    # 18 are *fragment* refusals and 2 are *class* refusals of a name that really
-    # is a whole segment of the row. Those 2 are the family guard's independent
+    # 18 are *fragment* refusals and 1 is a *class* refusal of a name that really
+    # is a whole segment of the row. That one is the family guard's independent
     # value on the real corpus, and asserting the count means a change in which
     # rule is doing the work is visible rather than silent.
     by_segment = set()
@@ -646,7 +645,7 @@ def test_every_row_either_guard_refuses_is_a_reviewed_flavour_descriptor() -> No
     # the committed corpus, and pinning the count means a change in which rule is
     # doing the work shows up here rather than as a slower test suite.
     assert by_class == {("西兰花", 154)}, by_class
-    assert len(by_segment) == 19
+    assert len(by_segment) == 18
     assert by_segment == REVIEWED_GUARD_REFUSALS - by_class
 
 

@@ -275,8 +275,8 @@ def test_a_moved_figure_is_reported_with_its_numbers_and_nothing_is_written(
 ) -> None:
     """The measurement prints **before** the refusal, so the refusal carries it.
 
-    Ordering is the point. A reviewer who sees `materialResolvedSlots: was 9, now
-    10` can act on it; a reviewer who sees only `refusing to re-freeze` has to go
+    Ordering is the point. A reviewer who sees the old and new resolved slot
+    counts can act on them; a reviewer who sees only `refusing to re-freeze` has to go
     and find out what moved.
     """
     _bump_resolved(script, monkeypatch)
@@ -285,17 +285,17 @@ def test_a_moved_figure_is_reported_with_its_numbers_and_nothing_is_written(
 
     assert script.run(target, regenerate=False, accept_measurements=False) == 1
     output = capsys.readouterr()
-    assert "materialResolvedSlots: was 9, now 10" in output.err, (
+    assert "materialResolvedSlots: was 10, now 11" in output.err, (
         "the refusal names the move, so the reader does not have to diff by hand"
     )
-    assert "materialResolvedSlots = 10" in output.out, (
+    assert "materialResolvedSlots = 11" in output.out, (
         "and the measured block already carried the new value"
     )
     # Within stdout the order is: measurements, then the diff. The measurements
     # coming first is what makes the diff and the refusal readable rather than a
     # puzzle, and it is asserted on one stream because cross-stream ordering is
     # not observable.
-    assert output.out.index("materialResolvedSlots = 10") < output.out.index("diff ")
+    assert output.out.index("materialResolvedSlots = 11") < output.out.index("diff ")
     assert output.out.index("measured:") < output.out.index("diff ")
     assert target.read_bytes() == before
 
@@ -320,14 +320,14 @@ def test_the_two_flags_together_write_and_print_the_commit_message(
     assert script.run(target, regenerate=True, accept_measurements=True) == 0
     output = capsys.readouterr()
     assert "re-baselining the measured figures on request" in output.out
-    assert "materialResolvedSlots: was 9, now 10" in output.out
+    assert "materialResolvedSlots: was 10, now 11" in output.out
     assert "commit message material" in output.out
-    assert "材料 slots 32: 10 resolved, 22 unresolved" in output.out, (
+    assert "材料 slots 32: 11 resolved, 21 unresolved" in output.out, (
         "the call-out names the figures D1 is quoted in, and they are the new ones"
     )
     assert "duplicate-slot conflicts 0, stale resets 0" in output.out
     written = json.loads(target.read_text(encoding="utf-8"))
-    assert written["summary"]["materialResolvedSlots"] == 10
+    assert written["summary"]["materialResolvedSlots"] == 11
 
 
 def test_accept_measurements_without_regenerate_is_a_usage_error() -> None:

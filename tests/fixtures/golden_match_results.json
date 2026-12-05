@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-28",
+  "generatedAt": "2026-12-05",
   "generatedFrom": {
     "candidateRows": 176,
     "catalogRows": 178,
@@ -1501,11 +1501,9 @@
               "family": "1.2",
               "pantryCategory": "1.2m",
               "pantryItemId": 143,
-              "reason": "segment_boundary",
-              "rejectedBy": [
-                "segment_boundary"
-              ],
-              "relation": "synonym_token"
+              "reason": "matched",
+              "rejectedBy": [],
+              "relation": "synonym_exact"
             },
             {
               "canonicalName": "Umji's 蛤蜊拌饭套餐 212 克",
@@ -1519,11 +1517,11 @@
               "relation": "synonym_token"
             }
           ],
-          "confidence": 0.0,
+          "confidence": 0.7,
           "index": 0,
-          "matchMethod": "unresolved",
-          "matchTier": 8,
-          "pantryItemId": null,
+          "matchMethod": "synonym",
+          "matchTier": 6,
+          "pantryItemId": 143,
           "parseMethod": "bare",
           "parsedName": "Clam",
           "rawValue": "Clam"
@@ -1904,7 +1902,7 @@
   "summary": {
     "allMaterialsResolvedRecipes": 5,
     "distinctMaterialNames": 25,
-    "distinctMaterialNamesResolved": 7,
+    "distinctMaterialNamesResolved": 8,
     "distinctSeasoningNames": 19,
     "distinctSeasoningNamesStaples": 17,
     "duplicateSlotConflicts": 0,
@@ -1919,10 +1917,10 @@
         ]
       },
       "Clam": {
-        "confidence": 0.0,
-        "matchMethod": "unresolved",
-        "matchTier": 8,
-        "pantryItemId": null,
+        "confidence": 0.7,
+        "matchMethod": "synonym",
+        "matchTier": 6,
+        "pantryItemId": 143,
         "slots": [
           "fake/花蛤拌饭.md#0"
         ]
@@ -2142,9 +2140,9 @@
         ]
       }
     },
-    "materialResolvedSlots": 9,
+    "materialResolvedSlots": 10,
     "materialSlotCount": 32,
-    "materialUnresolvedSlots": 23,
+    "materialUnresolvedSlots": 22,
     "methodFireCountsByDistinctMaterialName": {
       "exact_id": 0,
       "exact_name": 0,
@@ -2152,9 +2150,9 @@
       "normalized_exact": 1,
       "note_basename": 1,
       "staples": 0,
-      "synonym": 5,
+      "synonym": 6,
       "unparseable": 0,
-      "unresolved": 18,
+      "unresolved": 17,
       "variant_alias": 0
     },
     "recipeCount": 16,
@@ -2162,9 +2160,9 @@
       "conflicts": [],
       "duplicateSlotConflicts": 0,
       "reconsidered": 32,
-      "resolved": 9,
+      "resolved": 10,
       "staleReset": 0,
-      "stillUnresolved": 23
+      "stillUnresolved": 22
     },
     "seasoningFoundSlotsStrict": 34,
     "seasoningNames": {
@@ -2197,9 +2195,9 @@
       "3": 0,
       "4": 1,
       "5": 1,
-      "6": 5,
+      "6": 6,
       "7": 0,
-      "8": 18
+      "8": 17
     }
   }
 }

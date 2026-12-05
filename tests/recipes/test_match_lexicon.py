@@ -82,8 +82,7 @@ REVIEWED_UNREACHABLE_ENTRIES: Final[tuple[str, ...]] = (
 SPEC_CLASS_SUFFIXES: Final[tuple[str, ...]] = (
     "酱油", "醋", "油", "粉", "酒", "汁", "酱", "盐", "糖",
 )
-#: The English names §9.8 lists, which is also the reviewed Latin-name set the
-#: transliteration gate in `test_matcher.py` uses.
+#: The minimum English names §9.8 lists.
 SPEC_LATIN_NAMES: Final[frozenset[str]] = frozenset(
     {
         "Kale", "Arugula", "Shiitake", "Shiitake Mushroom", "Mackerel", "Shishito",
@@ -94,6 +93,9 @@ SPEC_LATIN_NAMES: Final[frozenset[str]] = frozenset(
         "Mushroom", "Lemon", "Lime", "Ginger", "Garlic", "Sesame",
     }
 )
+
+
+REVIEWED_LATIN_NAMES: Final = SPEC_LATIN_NAMES | {"clams", "Matcha Green Tea Powder"}
 
 
 def _write_synonyms(directory: Path, body: str) -> Path:
@@ -611,7 +613,7 @@ def test_every_synonym_entry_names_a_food_class_the_catalog_actually_has() -> No
         for entry in SYNONYMS
         if not reachable.get(entry.canonical, set()) & set(entry.families)
     )
-    # 12 of the 29 entries can reach a row whose Pantry Category family their own
+    # 13 of the 30 entries can reach a row whose Pantry Category family their own
     # allowlist admits. 16 of the other 17 name foods the user has never bought —
     # a curated list restricted to what is already in a 178-row catalog would not
     # be curated at all — and the seventeenth is `Potato`, which reaches a row and
@@ -622,7 +624,7 @@ def test_every_synonym_entry_names_a_food_class_the_catalog_actually_has() -> No
         f"newly unreachable: {sorted(set(dead) - set(REVIEWED_UNREACHABLE_ENTRIES))}; "
         f"newly reachable: {sorted(set(REVIEWED_UNREACHABLE_ENTRIES) - set(dead))}"
     )
-    assert len(reachable) == 13, sorted(reachable)
+    assert len(reachable) == 14, sorted(reachable)
     for canonical, families in reachable.items():
         if canonical in REVIEWED_UNREACHABLE_ENTRIES:
             continue
@@ -631,13 +633,10 @@ def test_every_synonym_entry_names_a_food_class_the_catalog_actually_has() -> No
 
 
 def test_the_lexicon_covers_every_english_name_the_spec_lists() -> None:
-    """Every Latin name §9.8 lists is in the file, and no others are.
+    """Every Latin name §9.8 lists is in the file, plus reviewed additions.
 
-    The spec's list is a *minimum*, and the file adds the catalog's own spellings
-    (`Chicken Wings`) and the three `调料` names the flavour rows must not reach.
-    Those are separately asserted, so the *minimum* can be checked exactly: a
-    missing one fails here, and an unlisted one fails the transliteration gate in
-    `test_matcher.py`.
+    The spec is a minimum. Catalog-driven additions are listed explicitly so
+    this still catches both a missing name and an unreviewed name.
     """
     latin = {
         name
@@ -645,11 +644,7 @@ def test_the_lexicon_covers_every_english_name_the_spec_lists() -> None:
         for name in entry.names
         if name.isascii() and name.replace(" ", "").replace("-", "").isalpha()
     }
-    assert SPEC_LATIN_NAMES <= latin
-    assert latin - SPEC_LATIN_NAMES == set(), (
-        "an unlisted Latin name is either a spec amendment or a typo: "
-        f"{sorted(latin - SPEC_LATIN_NAMES)}"
-    )
+    assert latin == REVIEWED_LATIN_NAMES
 
 
 def test_no_pantry_item_id_appears_in_any_lexicon_file() -> None:

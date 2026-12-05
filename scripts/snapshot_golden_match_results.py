@@ -6,7 +6,7 @@
     .venv/bin/python scripts/snapshot_golden_match_results.py --regenerate --accept-measurements
 
 **Why the default writes nothing.** This file is the CI anchor for the matcher
-(D1, §10.3): the whole point of freezing nine resolutions and twenty-three misses
+(D1, §10.3): the whole point of freezing the resolutions and misses
 is that a change to any of them is a *visible* event. A stray run that rewrote it
 would leave the anchor holding whatever the last person to touch the matcher
 happened to produce, and the golden test would go quietly green over a regression
@@ -77,13 +77,13 @@ from tests.recipes import golden  # noqa: E402
 EXPECTED_SUMMARY: Final[dict[str, Any]] = {
     "recipeCount": 16,
     "materialSlotCount": 32,
-    "materialResolvedSlots": 9,
-    "materialUnresolvedSlots": 23,
+    "materialResolvedSlots": 10,
+    "materialUnresolvedSlots": 22,
     "allMaterialsResolvedRecipes": 5,
     "duplicateSlotConflicts": 0,
     "staleResets": 0,
     "distinctMaterialNames": 25,
-    "distinctMaterialNamesResolved": 7,
+    "distinctMaterialNamesResolved": 8,
     "distinctSeasoningNames": 19,
     "distinctSeasoningNamesStaples": 17,
 }
@@ -95,7 +95,7 @@ EXPECTED_SUMMARY: Final[dict[str, Any]] = {
 #: and 7 are **zero and are meant to stay zero**: no note in the corpus spells
 #: out an id, no note's name is a whole `canonical_name`, `variants` is
 #: effectively empty, and the staples tier is `调料`-only. Tier 8 is the miss
-#: bucket, and its 18 of 25 is D1's accepted ceiling measured over eight tiers
+#: bucket, and its 17 of 25 is measured over eight tiers
 #: rather than the three D1's own 58% was measured over.
 EXPECTED_TIER_FIRES: Final[dict[str, int]] = {
     "0": 0,
@@ -104,9 +104,9 @@ EXPECTED_TIER_FIRES: Final[dict[str, int]] = {
     "3": 0,
     "4": 1,
     "5": 1,
-    "6": 5,
+    "6": 6,
     "7": 0,
-    "8": 18,
+    "8": 17,
 }
 
 

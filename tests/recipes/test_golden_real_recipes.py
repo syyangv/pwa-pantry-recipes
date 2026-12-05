@@ -2,11 +2,11 @@
 
 Run alone:  .venv/bin/python -m pytest tests/recipes/test_golden_real_recipes.py -q
 
-**What this file is for.** D1 accepted a low ceiling on purpose — 7 of 25 distinct
+**What this file is for.** D1 accepted a low ceiling on purpose — 8 of 25 distinct
 `材料` names resolve, and a miss is the right answer far more often as a match
 is. The risk that creates is not the ceiling; it is a *silent* change to it. A
 matcher edit that quietly re-pointed `空心菜` at a different Pantry Item, or that
-turned `Clam` into a chip claiming the user has clams, would change what the app
+turned a catalog match into a chip claiming the user has stock, would change what the app
 tells somebody they can cook and would break no other test in this repository. So
 the whole outcome of the 16 real notes is frozen in
 `tests/fixtures/golden_match_results.json` and compared exactly.
@@ -73,7 +73,6 @@ from app.recipes.matcher import (
     FUZZY_METHOD,
     TIER_CONFIDENCE,
     TIER_METHOD,
-    MatchGuards,
     resolve_ingredient,
 )
 
@@ -96,13 +95,13 @@ from .test_must_not_match import (
 REPO_ROOT: Final = Path(__file__).resolve().parents[2]
 GOLDEN: Final = golden.GOLDEN_PATH
 
-#: The nine resolved `材料` slots, as a table rather than as prose in a comment,
+#: The ten resolved `材料` slots, as a table rather than as prose in a comment,
 #: so a reviewer reads the frozen baseline in the same place they read the code:
 #: `(recipe, slot index, raw value, Pantry Item id, tier, method, confidence)`.
 #:
 #: `空心菜 → 83` is the ticket's named case and appears three times, once per note
 #: that writes it. `Kale → 56` is the specified-order artefact (module docstring).
-#: Nothing else resolves, and that is the ceiling D1 accepted.
+#: Clam resolves to raw clam meat, not the prepared clam rice kit.
 FROZEN_RESOLVED: Final[tuple[tuple[str, int, str, int, int, str, float], ...]] = (
     ("Easy Fragrant Fried Rice", 0, "🥦", 14, 6, "synonym", 0.7),
     ("微波菜菜", 0, "Kale", 56, 4, "note_basename", 0.9),
@@ -112,6 +111,7 @@ FROZEN_RESOLVED: Final[tuple[tuple[str, int, str, int, int, str, float], ...]] =
     ("烤鸡翅", 0, "🐔/鸡翅", 166, 6, "synonym", 0.7),
     ("煮菜菜", 0, "空心菜", 83, 6, "synonym", 0.7),
     ("煮菜菜", 1, "茼蒿", 70, 6, "synonym", 0.7),
+    ("花蛤拌饭", 0, "Clam", 143, 6, "synonym", 0.7),
     ("花蛤拌饭", 3, "空心菜", 83, 6, "synonym", 0.7),
 )
 
@@ -132,18 +132,6 @@ FROZEN_FULLY_COOKABLE: Final[tuple[str, ...]] = (
 #: different `recipe_note` values, so it is asserted here by name.
 KONGXINCAI: Final = 83
 KONGXINCAI_RECIPES: Final[tuple[str, ...]] = ("拌空心菜", "煮菜菜", "花蛤拌饭")
-
-#: The two names several ticket texts claim resolve and which do not. Both are
-#: frozen as misses, with the reason, because "a synonym entry exists" is not the
-#: same claim as "a catalog row answers to it".
-#:
-#: * `Clam` — the segment-boundary guard refuses both `YABA 花蛤肉` (143) and
-#:   `Umji's 蛤蜊拌饭套餐` (161), because `花蛤` / `蛤蜊` are fragments of longer
-#:   words rather than whole segments. §9.8's answer here is a miss, and the
-#:   guard's whole purpose is to produce it.
-#: * `娃娃菜` — the synonym set has an entry and no catalog row answers to it.
-#:   D1's ceiling says that is a miss and not a bug.
-CLAIMED_RESOLVE_BUT_DOES_NOT: Final[tuple[str, ...]] = ("Clam", "娃娃菜")
 
 #: §9.13.1's four headline forms as literal strings, quoted from
 #: `tests/js/logic/format.test.mjs` (F16, F17, #19). They are repeated here as
@@ -269,12 +257,12 @@ def test_the_committed_golden_file_is_exactly_what_the_matcher_produces(
     )
 
 
-def test_the_frozen_baseline_is_nine_resolved_and_twenty_three_unresolved(
+def test_the_frozen_baseline_is_ten_resolved_and_twenty_two_unresolved(
     measured: dict[str, Any],
 ) -> None:
     """D1's ceiling, measured over the committed corpus and frozen.
 
-    32 `材料` slots, 176 candidate rows, 16 notes: **9 resolved, 23 unresolved, 0
+    32 `材料` slots, 176 candidate rows, 16 notes: **10 resolved, 22 unresolved, 0
     conflicts, 0 stale resets**. Read off the store's own `ResolveReport` rather
     than recounted from the rows, because the report is what `/api/recipes`
     publishes and a golden test that recomputed it would be asserting a second
@@ -283,8 +271,8 @@ def test_the_frozen_baseline_is_nine_resolved_and_twenty_three_unresolved(
     report = measured["summary"]["resolveReport"]
     assert report == {
         "reconsidered": 32,
-        "resolved": 9,
-        "stillUnresolved": 23,
+        "resolved": 10,
+        "stillUnresolved": 22,
         "staleReset": 0,
         "duplicateSlotConflicts": 0,
         "conflicts": [],
@@ -292,11 +280,11 @@ def test_the_frozen_baseline_is_nine_resolved_and_twenty_three_unresolved(
     assert report["resolved"] + report["stillUnresolved"] == report["reconsidered"]
 
 
-def test_the_nine_resolved_slots_are_frozen_one_by_one(committed: dict[str, Any]) -> None:
+def test_the_ten_resolved_slots_are_frozen_one_by_one(committed: dict[str, Any]) -> None:
     """Every resolved slot, by recipe and index, with its tier and confidence.
 
-    Written out as a table so "which nine" is a reviewable list rather than a
-    count, and so a change to *which* nine is as loud as a change to how many.
+    Written out as a table so a change to *which* slots resolve is as loud as a
+    change to how many.
     Each slot's confidence is also checked against §9.8's number for its tier, so
     a value relabelled onto a different rung without its confidence moving fails
     here too.
@@ -512,44 +500,33 @@ def test_kale_picks_the_microgreens_and_that_worse_answer_is_frozen_on_purpose(
     assert result.candidate_ids() == (56,)
 
 
-def test_clam_and_waxxie_cabbage_stay_unresolved_and_the_audit_says_why(
-    committed: dict[str, Any],
-) -> None:
-    """The two misses several ticket texts claim resolve, frozen as misses.
-
-    * `Clam` — the segment-boundary guard refuses **both** `YABA 花蛤肉` (143)
-      and `Umji's 蛤蜊拌饭套餐` (161): `花蛤` and `蛤蜊` are fragments of longer
-      words, not whole segments. The guard stops every live collision in this
-      corpus, and `Clam` is where it is load-bearing on a name the user actually
-      wrote.
-    * `娃娃菜` — the synonym set has an entry for it and no catalog row answers
-      to it. "A synonym entry exists" is not the same claim as "a row exists".
-
-    §13.8 / R1's instruction is the reason this is asserted rather than left to a
-    count: widening the synonym set to make coverage look better, or loosening
-    the guard to admit 143 and 161, would each raise the number, and each is the
-    failure D1 was written to prevent.
-    """
+def test_clam_matches_raw_meat_but_not_the_prepared_kit(committed: dict[str, Any]) -> None:
+    """The audit distinguishes the exact alias from a dish containing a fragment."""
     clam = _material(committed, "花蛤拌饭", 0)
     assert clam["rawValue"] == "Clam"
-    assert clam["pantryItemId"] is None
-    assert clam["matchMethod"] == "unresolved"
-    assert clam["matchTier"] == 8
-    assert clam["confidence"] == 0.0
-    refused = {c["pantryItemId"]: c for c in clam["candidates"]}
-    assert set(refused) == {143, 161}
-    for row_id in (143, 161):
-        assert refused[row_id]["rejectedBy"] == ["segment_boundary"], refused[row_id]
-        assert refused[row_id]["reason"] == "segment_boundary"
-        assert refused[row_id]["canonicalName"], refused[row_id]
+    assert clam["pantryItemId"] == 143
+    assert clam["matchMethod"] == "synonym"
+    assert clam["matchTier"] == 6
+    assert clam["confidence"] == 0.7
+    candidates = {c["pantryItemId"]: c for c in clam["candidates"]}
+    assert set(candidates) == {143, 161}
+    assert candidates[143]["rejectedBy"] == []
+    assert candidates[143]["pantryCategory"] == "1.2m"
+    assert candidates[143]["family"] == "1.2"
+    assert candidates[161]["canonicalName"] == "Umji's 蛤蜊拌饭套餐 212 克"
+    assert candidates[161]["rejectedBy"] == ["segment_boundary"]
+    assert candidates[161]["reason"] == "segment_boundary"
 
+
+def test_waxxie_cabbage_stays_unresolved_without_a_catalog_row(
+    committed: dict[str, Any],
+) -> None:
+    """A synonym entry by itself is not evidence of a Pantry Item."""
     waxxie = _material(committed, "微波菜菜", 2)
     assert waxxie["rawValue"] == "娃娃菜"
     assert waxxie["pantryItemId"] is None
     assert waxxie["matchMethod"] == "unresolved"
     assert waxxie["candidates"] == [], "no row answers to it, so there is nothing to audit"
-    for name in CLAIMED_RESOLVE_BUT_DOES_NOT:
-        assert _frozen_materials(committed)[name]["pantryItemId"] is None, name
 
     # The near-miss list is the repair path, not a resolution: whatever it offers
     # still resolves to nothing.
@@ -600,7 +577,7 @@ def test_no_tier_that_never_fires_here_starts_firing(committed: dict[str, Any]) 
     assert committed["summary"]["methodFireCountsByDistinctMaterialName"][FUZZY_METHOD] == 0
     # The tiers that do fire, so the assertion above is not a vacuous "nothing
     # fires anywhere".
-    assert tiers == {"0": 0, "1": 0, "2": 0, "3": 0, "4": 1, "5": 1, "6": 5, "7": 0, "8": 18}
+    assert tiers == {"0": 0, "1": 0, "2": 0, "3": 0, "4": 1, "5": 1, "6": 6, "7": 0, "8": 17}
 
 
 def test_variant_alias_resolving_nothing_is_an_assertion_not_a_bug(
@@ -631,7 +608,7 @@ def test_variant_alias_resolving_nothing_is_an_assertion_not_a_bug(
 
 
 def test_the_miss_rate_is_measured_not_quoted(committed: dict[str, Any]) -> None:
-    """The measured 72%, and D1's 58% is not reproducible from this corpus.
+    """The measured 68%, and D1's 58% is not reproducible from this corpus.
 
     D1's table claims 58% of distinct `材料` values have no catalog match,
     obtained by a distinct-value join over exact name, `variants` alias and
@@ -639,7 +616,7 @@ def test_the_miss_rate_is_measured_not_quoted(committed: dict[str, Any]) -> None
     `test_no_tier_that_never_fires_here_starts_firing` is the arithmetic — so no
     three-tier join over these fixtures can produce 58%: three tiers that resolve
     nothing resolve 100% of the misses. The shipped ladder has eight tiers and
-    reaches 7 of 25 names, so the honest figure is **18 of 25 = 72%**, worse than
+    reaches 8 of 25 names, so the honest figure is **17 of 25 = 68%**, worse than
     the number D1 recorded.
 
     The measured number is what is frozen. The discrepancy is reported rather than
@@ -647,11 +624,11 @@ def test_the_miss_rate_is_measured_not_quoted(committed: dict[str, Any]) -> None
     """
     summary = committed["summary"]
     assert summary["distinctMaterialNames"] == 25
-    assert summary["distinctMaterialNamesResolved"] == 7
+    assert summary["distinctMaterialNamesResolved"] == 8
     miss_rate = (
         summary["distinctMaterialNames"] - summary["distinctMaterialNamesResolved"]
     ) / summary["distinctMaterialNames"]
-    assert miss_rate == pytest.approx(0.72)
+    assert miss_rate == pytest.approx(0.68)
     assert miss_rate != pytest.approx(0.58)
 
 
@@ -807,9 +784,7 @@ def test_the_must_not_match_refusals_are_exactly_the_frozen_ones(
                     c["pantryItemId"] for c in slot["candidates"] if c["rejectedBy"]
                 }
                 assert refused_ids.isdisjoint({slot["pantryItemId"]}), slot
-    # 20 pairs across the corpus: 12 are the spec's five collisions, the other 8
-    # were found by the same naive join and are the same defect.
-    assert len(refused) == 20
+    assert len(refused) == 19
 
 
 def test_deleting_either_guard_would_change_what_this_fixture_records(
@@ -818,10 +793,8 @@ def test_deleting_either_guard_would_change_what_this_fixture_records(
     """The guard regressions this file exists to catch, run rather than described.
 
     **The segment-boundary guard** is load-bearing for the *adopted id* on this
-    corpus: with it deleted, the two names the fixture records as misses start
-    resolving to the very rows its audit trail names as refused — `Clam` → 143
-    and `土豆` → 62 — so the frozen `unresolved` on those slots would be wrong and
-    this file would fail.
+    corpus: without it, `土豆` would adopt the chip (62) that its audit trail
+    records as refused, violating its frozen `unresolved` result.
 
     **The category-family guard** is *not* load-bearing for any adopted id on
     this corpus, and `app/recipes/matcher.py` says so: the segment guard alone
@@ -836,18 +809,14 @@ def test_deleting_either_guard_would_change_what_this_fixture_records(
     catalog = committed_catalog()
     frozen = _frozen_materials(committed)
 
-    for raw, wrong in (("Clam", 143), ("土豆", 62)):
-        slot = frozen[raw]
-        assert slot["pantryItemId"] is None, raw
-        assert wrong in {c["pantryItemId"] for c in slot["candidates"]}, raw
-        unguarded = resolve_ingredient(
-            parse_ingredient_value(raw), None, catalog, guards=NO_SEGMENT_GUARD
-        )
-        assert unguarded.pantry_item_id == wrong, (
-            f"{raw}: the segment guard stopped being load-bearing, so this "
-            f"fixture's `unresolved` on {raw} is no longer what the ladder says"
-        )
-        assert unguarded.candidate(wrong).rejected_by == ()  # type: ignore[union-attr]
+    slot = frozen["土豆"]
+    assert slot["pantryItemId"] is None
+    assert 62 in {c["pantryItemId"] for c in slot["candidates"]}
+    unguarded = resolve_ingredient(
+        parse_ingredient_value("土豆"), None, catalog, guards=NO_SEGMENT_GUARD
+    )
+    assert unguarded.pantry_item_id == 62
+    assert unguarded.candidate(62).rejected_by == ()  # type: ignore[union-attr]
 
     # The family guard, on the row it refuses *alone*: `Broccoli` genuinely is a
     # whole segment of `Forward Greens Micro Broccoli` (154).
@@ -887,18 +856,6 @@ def test_deleting_either_guard_would_change_what_this_fixture_records(
                 source="材料" if raw in ("🥚",) else "调料",
             ).candidates
         ), raw
-    # Neither guard is a substitute for the other: with both off the answer is a
-    # third value for `Clam`, which is `test_must_not_match`'s four-configuration
-    # claim seen from the golden side.
-    both_off = resolve_ingredient(
-        parse_ingredient_value("Clam"),
-        None,
-        catalog,
-        guards=MatchGuards(segment_boundary=False, category_family=False),
-    )
-    assert both_off.pantry_item_id == 143
-    assert both_off.match_tier == 6
-
 
 # --- non-vacuity: the comparison can fail -----------------------------------
 
@@ -946,7 +903,9 @@ def test_perturbing_the_catalog_makes_this_fixture_wrong(
     # the fixture records the tier and the id as well.
     assert perturbed["recipes"]["拌空心菜"]["materialsFound"] == 0
     assert perturbed["recipes"]["拌空心菜"]["allMaterialsResolved"] is True
-    assert perturbed["summary"]["materialResolvedSlots"] == 9
+    assert perturbed["summary"]["materialResolvedSlots"] == (
+        measured["summary"]["materialResolvedSlots"]
+    )
 
 
 def test_a_hand_fix_moves_the_recorded_answer(

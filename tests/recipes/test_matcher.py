@@ -55,6 +55,7 @@ from .corpus import (
     resolve,
     synthetic_catalog,
 )
+from .test_match_lexicon import REVIEWED_LATIN_NAMES
 
 #: The committed catalog, bound once for the module-level cases. Every function
 #: in this file that needs it takes it as a parameter or reads this.
@@ -387,6 +388,71 @@ def test_tier_6_resolves_through_a_curated_synonym_with_one_family() -> None:
     assert result.confidence == 0.7
 
 
+@pytest.mark.parametrize("raw", ["clam", "clams", "CLAMS", "蛤蜊肉"])
+def test_clam_synonyms_reach_the_frozen_clam_meat_row(raw: str) -> None:
+    result = resolve(raw, CATALOG)
+    assert (result.match_method, result.match_tier, result.pantry_item_id) == (
+        "synonym", 6, 143
+    )
+    row = CATALOG.by_id[143]
+    assert row.canonical_name == "YABA 花蛤肉 冷冻 12 盎司"
+    assert (row.category, row.family) == ("1.2m", "1.2")
+
+
+def test_clam_meat_matches_its_catalog_spelling_and_its_alternate_row_spelling() -> None:
+    # The catalog's own spelling is a whole segment, so tier 5 wins as usual.
+    direct = resolve("花蛤肉", CATALOG)
+    assert (direct.match_tier, direct.pantry_item_id) == (5, 143)
+    alternate = synthetic_catalog([(1, "YABA 蛤蜊肉 冷冻 12 盎司", "1.2m", "[]")])
+    result = resolve("clam", alternate)
+    assert (result.match_method, result.match_tier, result.pantry_item_id) == (
+        "synonym", 6, 1
+    )
+
+
+def test_clam_chowder_does_not_resolve_to_raw_clams() -> None:
+    result = resolve("clam chowder", CATALOG)
+    assert result.match_method == "unresolved"
+    assert result.pantry_item_id is None
+
+
+def test_clam_synonym_refuses_a_whole_segment_in_the_wrong_family() -> None:
+    snacks = synthetic_catalog([(1, "YABA 花蛤肉 薯片 12 盎司", "4", "[]")])
+    result = resolve("clams", snacks)
+    assert result.match_method == "unresolved"
+    assert result.pantry_item_id is None
+    assert result.rejected_by(1) == ("category_family",)
+    unguarded = resolve("clams", snacks, guards=matcher.MatchGuards(category_family=False))
+    assert unguarded.pantry_item_id == 1
+
+
+def test_clam_synonym_still_refuses_the_prepared_rice_kit_in_the_same_family() -> None:
+    kit = CATALOG.by_id[161]
+    catalog = synthetic_catalog([(kit.id, kit.canonical_name, kit.category, "[]")])
+    result = resolve("clam", catalog)
+    assert result.match_method == "unresolved"
+    assert result.pantry_item_id is None
+    assert result.rejected_by(kit.id) == ("segment_boundary",)
+    unguarded = resolve("clam", catalog, guards=matcher.MatchGuards(segment_boundary=False))
+    assert unguarded.pantry_item_id == kit.id
+
+
+def test_matcha_powder_matches_pure_matcha_not_a_latte_mix() -> None:
+    result = resolve("抹茶粉", CATALOG)
+    assert (result.match_method, result.match_tier, result.pantry_item_id) == (
+        "synonym", 6, 45
+    )
+    row = CATALOG.by_id[45]
+    assert row.canonical_name == "JAYONE Matcha Green Tea Powder 100 克"
+    assert (row.category, row.family) == ("2", "2")
+
+    latte = synthetic_catalog([(1, "Matcha Green Tea Powdered Latte Mix", "2", "[]")])
+    refused = resolve("抹茶粉", latte)
+    assert refused.match_method == "unresolved"
+    assert refused.pantry_item_id is None
+    assert refused.rejected_by(1) == ("segment_boundary",)
+
+
 def test_tier_6_needs_a_single_food_class() -> None:
     """Two survivors in two families are rejected; one family is adopted.
 
@@ -450,21 +516,13 @@ def test_the_lexicon_carries_no_transliteration() -> None:
     Pinyin silently merges unrelated foods — `花生` and `华生` are different
     words — and no review of a synonym list catches that, because the pinyin
     looks correct. The check is structural: every ASCII-letter name in the file
-    is one of the English names §9.8 lists, so a transliterated `qing ning` or
+    is one of the reviewed English names, so a transliterated `qing ning` or
     `xiang gu` would fail here rather than merge two foods in production.
     """
-    english = {
-        "Kale", "Arugula", "Cabbage", "Baby Chinese Cabbage", "Water Spinach",
-        "Amaranth", "Garland Chrysanthemum", "Black Fungus", "Broccoli",
-        "Shiitake", "Shiitake Mushroom", "Mushroom", "Potato", "Sweet Potato",
-        "Tomato", "Egg", "Rice", "Mackerel", "Clam", "Chicken Wing",
-        "Chicken Wings", "Chicken Thigh", "Shishito", "Basil", "focaccia",
-        "Stracciatella", "Lemon", "Lime", "Garlic", "Sesame", "Ginger",
-    }
     for entry in matcher.SYNONYMS:
         for name in entry.names:
             if name.isascii() and name.replace(" ", "").isalpha():
-                assert name in english, f"unreviewed Latin name in the lexicon: {name}"
+                assert name in REVIEWED_LATIN_NAMES, f"unreviewed Latin name: {name}"
 
 
 # --- tier 7 ----------------------------------------------------------------
@@ -635,11 +693,13 @@ def test_near_misses_never_cross_scripts() -> None:
     """A Chinese name is not offered a Latin row and vice versa.
 
     Distance alone is a bad rank for CJK — every three-character Chinese name is
-    within three edits of every other one — so `Clam` would be offered
+    within three edits of every other one — so a Latin miss would be offered
     `小白菜心`, which tells the user nothing at all.
     """
-    latin = resolve("Clam", CATALOG, source="材料")
+    names = synthetic_catalog([(1, "Crab", "1.2m", "[]"), (2, "牡蛎肉", "1.2m", "[]")])
+    latin = resolve("Crabz", names, source="材料")
     assert latin.match_method == "unresolved"
+    assert latin.near_misses
     assert all(not matcher._has_cjk(m.canonical_name) for m in latin.near_misses)
 
     cjk = resolve("包菜", CATALOG, source="材料")
