@@ -16,14 +16,15 @@ ICONS_DIR = STATIC_ROOT / "icons"
 MANIFEST_PATH = STATIC_ROOT / "manifest.webmanifest"
 INDEX_PATH = STATIC_ROOT / "index.html"
 MASTER = REPO_ROOT / "docs/assets/logo/recipe-pan-egg/icon-1024.png"
-MASTER_SHA256 = "534e064ff55ce43ece9729d8db337ad13a14eb36b8a5c448ca7e631033bbba32"
+MASTER_SHA256 = "c172c0850d2a38d00cef58bed07b1af22400605dd0f388865c6aa7e6d31901b2"
+MASTER_V1_SHA256 = "534e064ff55ce43ece9729d8db337ad13a14eb36b8a5c448ca7e631033bbba32"
 BACKGROUND = bytes((244, 244, 246, 255))
 APPROVED_EXPORTS = {
-    "icon-180-apple.png": "d8b2a3838172979793b93af7fa9044aa927f6a81cfa029669c04219bdb6e0d29",
-    "icon-192.png": "ba7fbdc7fc9b614c4c4ab9658ad620fb83adbbaea723dc9522d3b04999b9e908",
-    "icon-512.png": "19ed84c91929b2925e717e6079cad355f74f6afbfd5e8737a590ed8364ffc943",
+    "icon-180-apple.png": "84db0fd1af384f6e36c52d3420269af55e6ce97f763cb4d1c1fdafbecc3803c9",
+    "icon-192.png": "3c748d2efb651996eb7cbc6ff80ca5385a81958f4a251fddc097d5636eb05a69",
+    "icon-512.png": "6251a594179a228ef02c8e3248894290154c1402da97d1d0b9b25834ad26296b",
     "icon-maskable-512.png": "f5be017c3ec1851cf512cfcc3f8abdf69bd2262a14b4f5a251240540bc9f24f8",
-    "icon-monochrome-512.png": "40c02dac11c018e86db9d91b6d5e2c92f3ec20e173b4c5c45830ab05362ff3e7",
+    "icon-monochrome-512.png": "9d6df474cade07c08e9f1e4fd87859ae330f648aa65c6789d57224d9c8c4889f",
 }
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -208,12 +209,16 @@ def test_install_icon_references_use_the_version_token() -> None:
         assert urlsplit(reference).query == "v=__APP_VERSION__", reference
 
 
-def test_frozen_master_is_the_unserved_approved_png() -> None:
-    data = MASTER.read_bytes()
-    assert data.startswith(PNG_SIGNATURE)
-    assert struct.unpack(">II", data[16:24]) == (1024, 1024)
-    assert sha256(data).hexdigest() == MASTER_SHA256
-    assert not (ICONS_DIR / MASTER.name).exists()
+def test_current_and_archived_masters_are_unserved_approved_pngs() -> None:
+    for path, digest in (
+        (MASTER, MASTER_SHA256),
+        (MASTER.with_name("icon-1024-v1.png"), MASTER_V1_SHA256),
+    ):
+        data = path.read_bytes()
+        assert data.startswith(PNG_SIGNATURE)
+        assert struct.unpack(">II", data[16:24]) == (1024, 1024)
+        assert sha256(data).hexdigest() == digest, path.name
+        assert not (ICONS_DIR / path.name).exists()
 
 
 def test_install_icons_match_the_approved_exports() -> None:
@@ -223,10 +228,34 @@ def test_install_icons_match_the_approved_exports() -> None:
         assert sha256((ICONS_DIR / name).read_bytes()).hexdigest() == digest, name
 
 
+def test_regular_icons_keep_the_fleet_proportion_and_centering() -> None:
+    regular_names = ("icon-512.png", "icon-192.png", "icon-180-apple.png")
+    for path in (*(ICONS_DIR / name for name in regular_names), MASTER):
+        width, height, rows = _decode_rgba(path)
+        assert rows[0] == rows[-1] == BACKGROUND * width, path.name
+        assert all(row[:4] == row[-4:] == BACKGROUND for row in rows), path.name
+        assert all(set(row[3::4]) == {255} for row in rows), path.name
+
+        # Ignore the faint Lanczos fringe when measuring the visible subject.
+        foreground = [
+            (offset // 4, y)
+            for y, row in enumerate(rows)
+            for offset in range(0, len(row), 4)
+            if max(abs(row[offset + c] - BACKGROUND[c]) for c in range(3)) > 20
+        ]
+        xs, ys = zip(*foreground, strict=True)
+        subject_width = max(xs) - min(xs) + 1
+        subject_height = max(ys) - min(ys) + 1
+        assert 0.76 <= subject_width / width <= 0.80, path.name
+        assert 1.26 <= subject_width / subject_height <= 1.32, path.name
+        assert abs(min(xs) + max(xs) + 1 - width) <= 0.02 * width, path.name
+        assert abs(min(ys) + max(ys) + 1 - height) <= 0.02 * height, path.name
+
+
 def test_maskable_icon_is_full_bleed_and_fits_the_safe_circle() -> None:
     width, height, rows = _decode_rgba(ICONS_DIR / "icon-maskable-512.png")
     center = (width - 1) / 2
-    radius = width * 0.4
+    radius = width * 0.38  # Reserve a margin inside the platform's 0.4 radius.
     foreground = 0
     for y in range(height):
         for x in range(width):
