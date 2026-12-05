@@ -47,9 +47,12 @@ things a Claude Code session gets wrong without being told.
   closed; do not validate it in a route.
 - **`PANTRY_ITEMS_DB` outside the vault is enforced.** A derived data file
   inside the vault would be indexed and synced by Obsidian.
-- **`app/static/icons/` is empty on purpose.** The manifest and the
-  `apple-touch-icon` link reference four PNGs that do not exist. That is a known
-  gap, not a bug to "fix" by deleting the references.
+- **`app/static/icons/` holds the approved icon set** (`icon-192`, `icon-512`,
+  `icon-maskable-512`, `icon-monochrome-512`, `icon-180-apple`). Every icon URL
+  (manifest `icons[].src`, `rel=icon`, `apple-touch-icon`, SW precache) carries
+  `?v=` the app version, and `/manifest.webmanifest` is served `no-cache`
+  (`9c1178e`), so a Home Screen re-add fetches new bytes. Replacing an icon
+  means bumping `CACHE_VERSION` in `sw.js`; do not drop the `?v=`.
 - **`mypy` scope is `app`, and config, docs and CI agree.** `pyproject.toml`'s
   `files` is `["app"]`, the command below is `mypy app`, and CI runs
   `mypy app` — so bare `mypy` is the same run. `tests/` and `scripts/` are not
