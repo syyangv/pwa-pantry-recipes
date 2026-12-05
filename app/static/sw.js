@@ -21,7 +21,7 @@
  * the version injected into the HTML shell all derive from this constant, so
  * the served cache name and every reported version cannot drift. Bump on every
  * deploy. */
-const CACHE_VERSION = 'v0.7.10';
+const CACHE_VERSION = 'v0.7.11';
 const CACHE_NAME = `pwa-shell-${CACHE_VERSION}`;
 const API_CACHE_NAME = `pwa-api-${CACHE_VERSION}`;
 const OUTBOX_SYNC_TAG = 'outbox';
@@ -43,6 +43,11 @@ const SHELL_ASSETS = [
   // browser HTTP cache (304) + network-first SW (docs/pwa-template.md 3b).
   '/',
   '/manifest.webmanifest',
+  '/icons/icon-180-apple.png',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+  '/icons/icon-monochrome-512.png',
   '/css/pwa.css?v=' + CACHE_VERSION,
   '/css/tokens.css?v=' + CACHE_VERSION,
   '/css/styles.css?v=' + CACHE_VERSION,

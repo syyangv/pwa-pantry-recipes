@@ -50,6 +50,7 @@ SHELL_SURFACE = [
     "/icons/icon-192.png",
     "/icons/icon-512.png",
     "/icons/icon-180-apple.png",
+    "/icons/icon-maskable-512.png",
     "/icons/icon-monochrome-512.png",
     "/health",
     "/api/version",
@@ -115,6 +116,9 @@ def _assert_security_headers(response: Response) -> None:
 def test_every_response_carries_the_security_header_set(client: TestClient, path: str) -> None:
     response = client.get(path)
     assert response.status_code in {200, 404}, path
+    if path.startswith("/icons/"):
+        assert response.status_code == 200, path
+        assert response.headers["content-type"] == "image/png"
     _assert_security_headers(response)
 
 

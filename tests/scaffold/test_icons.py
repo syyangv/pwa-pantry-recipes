@@ -1,38 +1,12 @@
-"""Gates for the four PWA icons the install path depends on.
-
-Four empty references lived in this scaffold for a long time: the manifest
-pointed at three PNGs and `index.html` at a fourth, none of which existed.
-Nothing failed, because nothing checked that a reference resolves. iOS falls
-back to a screenshot for the Home Screen icon and Chrome logs a manifest
-warning, so the failure is invisible in the app and only visible after install.
-
-These tests close that from both ends:
-
-  1. Every reference resolves — a fifth `src` or `href` added later cannot be
-     forgotten, because the loop reads the manifest and the shell rather than
-     a hardcoded list.
-  2. What it resolves to is a real PNG of the size the manifest declares, with
-     visible content. A 0-byte file, a renamed text file, or a solid-color
-     placeholder fails here.
-  3. The `apple-touch-icon` is opaque and full-bleed, because iOS composites
-     alpha over black and rounds the corners itself.
-  4. The references are not version-pinned, and the committed bytes still match
-     `scripts/generate_icons.py`.
-
-The icons are intentionally **not** in `sw.js`'s `SHELL_ASSETS`: they are
-unversioned immutable content, and `tests/js/shell_assets.test.mjs` walks only
-`app/static/js` and `app/static/css`. The wheel-content check in
-`.github/workflows/ci.yml` is the gate that they ship in the installed app.
-"""
+"""Install-icon contracts for the approved pan-and-egg artwork."""
 
 from __future__ import annotations
 
 import json
 import re
 import struct
-import subprocess
-import sys
 import zlib
+from hashlib import sha256
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -40,10 +14,20 @@ STATIC_ROOT = REPO_ROOT / "app" / "static"
 ICONS_DIR = STATIC_ROOT / "icons"
 MANIFEST_PATH = STATIC_ROOT / "manifest.webmanifest"
 INDEX_PATH = STATIC_ROOT / "index.html"
-GENERATOR = REPO_ROOT / "scripts" / "generate_icons.py"
+MASTER = REPO_ROOT / "docs/assets/logo/recipe-pan-egg/icon-1024.png"
+MASTER_SHA256 = "534e064ff55ce43ece9729d8db337ad13a14eb36b8a5c448ca7e631033bbba32"
+BACKGROUND = bytes((244, 244, 246, 255))
+APPROVED_EXPORTS = {
+    "icon-180-apple.png": "d8b2a3838172979793b93af7fa9044aa927f6a81cfa029669c04219bdb6e0d29",
+    "icon-192.png": "ba7fbdc7fc9b614c4c4ab9658ad620fb83adbbaea723dc9522d3b04999b9e908",
+    "icon-512.png": "19ed84c91929b2925e717e6079cad355f74f6afbfd5e8737a590ed8364ffc943",
+    "icon-maskable-512.png": "f5be017c3ec1851cf512cfcc3f8abdf69bd2262a14b4f5a251240540bc9f24f8",
+    "icon-monochrome-512.png": "40c02dac11c018e86db9d91b6d5e2c92f3ec20e173b4c5c45830ab05362ff3e7",
+}
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _APPLE_TOUCH_ICON_RE = re.compile(r"<link[^>]*rel=\"apple-touch-icon\"[^>]*>")
+_FAVICON_RE = re.compile(r'<link[^>]*rel="icon"[^>]*>')
 _HREF_RE = re.compile(r"href=\"([^\"]+)\"")
 _SIZES_RE = re.compile(r"sizes=\"([^\"]+)\"")
 
@@ -93,7 +77,7 @@ def _paeth(left: int, up: int, up_left: int) -> int:
 def _decode_rgba(path: Path) -> tuple[int, int, list[bytes]]:
     """Width, height, and unfiltered RGBA scanlines.
 
-    RGBA 8-bit non-interlaced only, which is what the generator emits. The alpha
+    RGBA 8-bit non-interlaced only, which is what the exports use. The alpha
     channel is load-bearing twice over — Chromium tints the monochrome icon from
     it and iOS composites against black — so an icon that drops it is wrong, not
     merely a different encoding.
@@ -152,9 +136,31 @@ def _path_for(reference: str) -> Path:
 
 def test_every_referenced_icon_resolves_to_a_file() -> None:
     references = _icon_references()
-    assert len(references) == 4, f"expected four icon references, found {sorted(references)}"
     missing = sorted(reference for reference in references if not _path_for(reference).is_file())
     assert not missing, f"referenced icons that do not exist under {ICONS_DIR}: {missing}"
+
+
+def test_manifest_has_separate_install_icon_purposes() -> None:
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    actual = [
+        (icon["src"], icon.get("purpose", "any"), icon["sizes"], icon["type"])
+        for icon in manifest["icons"]
+    ]
+    assert sorted(actual) == [
+        ("/icons/icon-192.png", "any", "192x192", "image/png"),
+        ("/icons/icon-512.png", "any", "512x512", "image/png"),
+        ("/icons/icon-maskable-512.png", "maskable", "512x512", "image/png"),
+        ("/icons/icon-monochrome-512.png", "monochrome", "512x512", "image/png"),
+    ]
+
+
+def test_favicon_reuses_the_192_any_icon() -> None:
+    tag = _FAVICON_RE.search(INDEX_PATH.read_text(encoding="utf-8"))
+    assert tag is not None, "index.html declares no favicon"
+    href = _HREF_RE.search(tag.group())
+    sizes = _SIZES_RE.search(tag.group())
+    assert href is not None and href.group(1) == "/icons/icon-192.png"
+    assert sizes is not None and _square(href.group(1), sizes.group(1)) == 192
 
 
 def test_referenced_icons_are_pngs_of_their_declared_size() -> None:
@@ -204,15 +210,50 @@ def test_icon_references_are_not_version_pinned() -> None:
         assert "?" not in reference, f"{reference} is version-pinned"
 
 
-def test_committed_icons_match_the_generator() -> None:
-    result = subprocess.run(
-        [sys.executable, str(GENERATOR), "--check"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        timeout=180,
-    )
-    assert result.returncode == 0, (
-        "committed icons differ from scripts/generate_icons.py — rerun it\n"
-        f"{result.stdout}{result.stderr}"
-    )
+def test_frozen_master_is_the_unserved_approved_png() -> None:
+    data = MASTER.read_bytes()
+    assert data.startswith(PNG_SIGNATURE)
+    assert struct.unpack(">II", data[16:24]) == (1024, 1024)
+    assert sha256(data).hexdigest() == MASTER_SHA256
+    assert not (ICONS_DIR / MASTER.name).exists()
+
+
+def test_install_icons_match_the_approved_exports() -> None:
+    # The legacy jar generator must not overwrite these approved derivatives.
+    assert {_path_for(url).name for url in _icon_references()} == APPROVED_EXPORTS.keys()
+    for name, digest in APPROVED_EXPORTS.items():
+        assert sha256((ICONS_DIR / name).read_bytes()).hexdigest() == digest, name
+
+
+def test_maskable_icon_is_full_bleed_and_fits_the_safe_circle() -> None:
+    width, height, rows = _decode_rgba(ICONS_DIR / "icon-maskable-512.png")
+    center = (width - 1) / 2
+    radius = width * 0.4
+    foreground = 0
+    for y in range(height):
+        for x in range(width):
+            offset = x * 4
+            pixel = rows[y][offset : offset + 4]
+            assert pixel[3] == 255, (x, y)
+            if pixel != BACKGROUND:
+                assert (x - center) ** 2 + (y - center) ** 2 <= radius**2, (x, y)
+                foreground += 1
+    assert foreground > 0
+
+
+def test_monochrome_icon_has_white_rgb_and_varied_alpha_on_approved_geometry() -> None:
+    _, _, mono = _decode_rgba(ICONS_DIR / "icon-monochrome-512.png")
+    _, _, regular = _decode_rgba(ICONS_DIR / "icon-512.png")
+    assert all(set(row[shift::4]) == {255} for row in mono for shift in range(3))
+    alpha = b"".join(row[3::4] for row in mono)
+    assert 0 in alpha and len(set(alpha)) >= 64, "need both clear background and tonal details"
+
+    # Tolerate Lanczos edge pixels, but catch a shifted or substituted silhouette.
+    approved = {
+        y * 512 + offset // 4
+        for y, row in enumerate(regular)
+        for offset in range(0, len(row), 4)
+        if max(abs(c - bg) for c, bg in zip(row[offset : offset + 4], BACKGROUND, strict=True)) > 12
+    }
+    masked = {index for index, value in enumerate(alpha) if value > 12}
+    assert len(masked & approved) / len(masked | approved) >= 0.94
