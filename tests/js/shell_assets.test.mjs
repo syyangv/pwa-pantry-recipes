@@ -246,12 +246,23 @@ test('the boot-graph gate still catches an unprecached reachable module', () => 
   assert.deepEqual([...reachable].filter((file) => !precached.has(file)), []);
 });
 
-test('every install icon referenced by the manifest or shell is precached', () => {
+test('the installed shell can resolve the exact versioned manifest and icon requests offline', () => {
+  const version = sw.match(/const CACHE_VERSION = '([^']*)'/)?.[1];
+  assert.ok(version, 'CACHE_VERSION not found in sw.js');
+  const requests = new Set(
+    [...stripJsComments(shellAssetsBlock[1]).matchAll(/'([^']*)'(\s*\+\s*CACHE_VERSION)?/g)]
+      .map(([, path, versionSuffix]) => versionSuffix ? path + version : path)
+  );
   const manifest = JSON.parse(readFileSync(join(STATIC_DIR, 'manifest.webmanifest'), 'utf8'));
   const shell = readFileSync(join(STATIC_DIR, 'index.html'), 'utf8');
-  const links = [...shell.matchAll(/<link rel="(?:apple-touch-icon|icon)"[^>]*href="([^"]+)"/g)];
+  const links = [...shell.matchAll(/<link rel="(?:manifest|apple-touch-icon|icon)"[^>]*href="([^"]+)"/g)];
+  assert.equal(links.length, 3);
   const urls = [...manifest.icons.map((icon) => icon.src), ...links.map((match) => match[1])];
   for (const url of new Set(urls)) {
-    assert.ok(precached.has(url.slice(1)), 'install icon missing from SHELL_ASSETS: ' + url);
+    assert.ok(url.endsWith('?v=__APP_VERSION__'), 'install URL not version-pinned: ' + url);
+    assert.ok(
+      requests.has(url.replace('__APP_VERSION__', version)),
+      'versioned install URL missing from SHELL_ASSETS: ' + url,
+    );
   }
 });

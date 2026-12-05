@@ -21,7 +21,7 @@
  * the version injected into the HTML shell all derive from this constant, so
  * the served cache name and every reported version cannot drift. Bump on every
  * deploy. */
-const CACHE_VERSION = 'v0.7.11';
+const CACHE_VERSION = 'v0.7.12';
 const CACHE_NAME = `pwa-shell-${CACHE_VERSION}`;
 const API_CACHE_NAME = `pwa-api-${CACHE_VERSION}`;
 const OUTBOX_SYNC_TAG = 'outbox';
@@ -38,16 +38,18 @@ const NAVIGATION_FALLBACK_MS = 1500;
  * app — diagnosable only by a user on a subway. Add the file HERE in the same
  * commit that creates it (AGENTS.md #8). */
 const SHELL_ASSETS = [
+  '/',
+  // Precache the same install URLs the shell and manifest emit: Cache Storage
+  // matches the full URL, so bare paths would miss these requests offline.
+  '/manifest.webmanifest?v=' + CACHE_VERSION,
+  '/icons/icon-180-apple.png?v=' + CACHE_VERSION,
+  '/icons/icon-192.png?v=' + CACHE_VERSION,
+  '/icons/icon-512.png?v=' + CACHE_VERSION,
+  '/icons/icon-maskable-512.png?v=' + CACHE_VERSION,
+  '/icons/icon-monochrome-512.png?v=' + CACHE_VERSION,
   // Version-pin mutable JS/CSS with CACHE_VERSION so a deploy (bump) always
   // fetches fresh copies — unversioned assets can be served stale by the
   // browser HTTP cache (304) + network-first SW (docs/pwa-template.md 3b).
-  '/',
-  '/manifest.webmanifest',
-  '/icons/icon-180-apple.png',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-maskable-512.png',
-  '/icons/icon-monochrome-512.png',
   '/css/pwa.css?v=' + CACHE_VERSION,
   '/css/tokens.css?v=' + CACHE_VERSION,
   '/css/styles.css?v=' + CACHE_VERSION,

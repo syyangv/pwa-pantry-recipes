@@ -42,6 +42,7 @@ from dataclasses import fields
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
@@ -91,6 +92,46 @@ def test_html_shell_embeds_the_derived_version(client: TestClient) -> None:
     # Every token was replaced; a leftover means an un-injected asset URL.
     assert "__APP_VERSION__" not in response.text
     assert response.headers["cache-control"] == "no-store, no-cache, must-revalidate"
+
+
+@pytest.mark.parametrize(
+    ("rel", "path"),
+    [
+        ("manifest", "/manifest.webmanifest"),
+        ("icon", "/icons/icon-192.png"),
+        ("apple-touch-icon", "/icons/icon-180-apple.png"),
+    ],
+)
+def test_html_shell_version_pins_install_links(client: TestClient, rel: str, path: str) -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    tag = re.search(rf'<link\b[^>]*\brel="{rel}"[^>]*>', response.text)
+    assert tag is not None
+    assert f'href="{path}?v={sw_cache_version()}"' in tag[0]
+
+
+def test_served_manifest_version_pins_icons(client: TestClient) -> None:
+    version = sw_cache_version()
+    canonical = client.get("/manifest.webmanifest")
+    manifest = client.get(f"/manifest.webmanifest?v={version}")
+    for response in (canonical, manifest):
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "application/manifest+json"
+        assert response.headers["cache-control"] == "no-cache"
+        assert "__APP_VERSION__" not in response.text
+    assert canonical.json() == manifest.json()
+    icons = manifest.json()["icons"]
+    assert icons
+    urls = [icon["src"] for icon in icons] + [f"/icons/icon-180-apple.png?v={version}"]
+    for url in urls:
+        parsed = urlsplit(url)
+        assert parsed.query == f"v={version}", url
+        expected = (STATIC_ROOT / parsed.path.lstrip("/")).read_bytes()
+        for path in (url, parsed.path):
+            response = client.get(path)
+            assert response.status_code == 200, path
+            assert response.headers["content-type"] == "image/png", path
+            assert response.content == expected, path
 
 
 def test_health_reports_the_same_version_and_leaks_no_paths(

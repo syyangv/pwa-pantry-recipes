@@ -13,14 +13,14 @@
          truth) — see the "/" route in app/main.py. A meta tag, not an inline
          script, so the shell stays CSP-clean. -->
     <meta name="app-version" content="__APP_VERSION__">
-    <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="manifest" href="/manifest.webmanifest?v=__APP_VERSION__">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=__APP_VERSION__">
     <!-- iOS may cache Home Screen icon metadata until the app is re-added. -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Pantry Recipes">
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180-apple.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180-apple.png?v=__APP_VERSION__">
     <link rel="stylesheet" href="/css/pwa.css?v=__APP_VERSION__">
     <link rel="stylesheet" href="/css/tokens.css?v=__APP_VERSION__">
     <link rel="stylesheet" href="/css/styles.css?v=__APP_VERSION__">

@@ -371,9 +371,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @application.get("/manifest.webmanifest", include_in_schema=False)
-    def manifest() -> FileResponse:
-        return FileResponse(
-            STATIC_ROOT / "manifest.webmanifest", media_type="application/manifest+json"
+    def manifest() -> Response:
+        content = (STATIC_ROOT / "manifest.webmanifest").read_text(encoding="utf-8")
+        return Response(
+            content=content.replace("__APP_VERSION__", APP_VERSION),
+            media_type="application/manifest+json",
+            headers={"Cache-Control": "no-cache"},
         )
 
     @application.get("/js/{path:path}", include_in_schema=False)

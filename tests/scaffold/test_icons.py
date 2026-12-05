@@ -8,6 +8,7 @@ import struct
 import zlib
 from hashlib import sha256
 from pathlib import Path
+from urllib.parse import urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STATIC_ROOT = REPO_ROOT / "app" / "static"
@@ -131,7 +132,7 @@ def _pixel(rows: list[bytes], x: int, y: int) -> tuple[int, int, int, int]:
 
 
 def _path_for(reference: str) -> Path:
-    return STATIC_ROOT / reference.lstrip("/")
+    return STATIC_ROOT / urlsplit(reference).path.lstrip("/")
 
 
 def test_every_referenced_icon_resolves_to_a_file() -> None:
@@ -143,7 +144,7 @@ def test_every_referenced_icon_resolves_to_a_file() -> None:
 def test_manifest_has_separate_install_icon_purposes() -> None:
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     actual = [
-        (icon["src"], icon.get("purpose", "any"), icon["sizes"], icon["type"])
+        (urlsplit(icon["src"]).path, icon.get("purpose", "any"), icon["sizes"], icon["type"])
         for icon in manifest["icons"]
     ]
     assert sorted(actual) == [
@@ -159,7 +160,7 @@ def test_favicon_reuses_the_192_any_icon() -> None:
     assert tag is not None, "index.html declares no favicon"
     href = _HREF_RE.search(tag.group())
     sizes = _SIZES_RE.search(tag.group())
-    assert href is not None and href.group(1) == "/icons/icon-192.png"
+    assert href is not None and href.group(1) == "/icons/icon-192.png?v=__APP_VERSION__"
     assert sizes is not None and _square(href.group(1), sizes.group(1)) == 192
 
 
@@ -202,12 +203,9 @@ def test_the_apple_touch_icon_is_opaque_and_full_bleed() -> None:
     assert len(corners) == 1, f"{href} is pre-rounded; iOS masks the corners itself"
 
 
-def test_icon_references_are_not_version_pinned() -> None:
-    # docs/pwa-template.md 3b: icons and the manifest are immutable content and
-    # stay unversioned. A `?v=` token here is the documented wrong move, because
-    # iOS caches manifest metadata for longer than page content.
+def test_install_icon_references_use_the_version_token() -> None:
     for reference in _icon_references():
-        assert "?" not in reference, f"{reference} is version-pinned"
+        assert urlsplit(reference).query == "v=__APP_VERSION__", reference
 
 
 def test_frozen_master_is_the_unserved_approved_png() -> None:
