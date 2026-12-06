@@ -225,6 +225,34 @@ test('app/static/css adds only domain tokens, never a fork of the baseline', () 
   }
 });
 
+test('the 菜谱 list density (#591) is scoped to its own panel and keeps the tap target', () => {
+  const styles = read('css/styles.css');
+  const start = styles.indexOf('/* --- The recipe list, compact');
+  assert.ok(start !== -1, 'the compact-list block is missing');
+  const block = styles.slice(start);
+  // Every rule in the block is scoped to the home panel, so 食材, the detail,
+  // 更多 and 溯源 keep their own rhythm.
+  const selectors = [...block.matchAll(/^([^\s/*}][^{}]*)\{/gm)].map((m) => m[1].trim());
+  assert.ok(selectors.length >= 6, `expected the block's rules, saw ${selectors.length}`);
+  for (const selector of selectors) {
+    assert.ok(selector.startsWith(".panel[data-view='home']"), `unscoped selector: ${selector}`);
+  }
+  // The shared base rules are not edited in place: the row's link is still the
+  // 44px hit box, and the base chip row still carries the tap-band padding.
+  assert.match(styles, /\.recipe-row__link \{[^}]*min-height: var\(--tap-min\)/);
+  assert.match(styles, /\.chip-row \{[^}]*padding-top: var\(--chip-hit-pad\)/);
+  assert.equal(
+    /\.panel\[data-view='home'\] \.recipe-row__link \{[^}]*min-height/.test(block),
+    false,
+    'the compact block must not lower the link hit box',
+  );
+  // Chips wrap instead of scrolling, so no pill is clipped at the card edge.
+  assert.match(block, /\.chip-row \{[^}]*flex-wrap: wrap/);
+  assert.match(block, /\.chip-row \{[^}]*overflow-x: visible/);
+  // Compaction is on the block axis: the card keeps its inline gutter.
+  assert.match(block, /\.panel\[data-view='home'\] \{[^}]*padding: 0\.6rem 0\.85rem 0\.85rem/);
+});
+
 test('the shell declares the two hosts main.js writes into', () => {
   // A silent no-op in a view is the failure mode: main.js guards every lookup
   // with `if (!host) return`, so a renamed id is invisible until someone reads

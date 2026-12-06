@@ -1058,3 +1058,72 @@ code {
 .panel--detail .settings-actions {
   padding-top: 0.4rem;
 }
+
+/* --- The recipe list, compact ---------------------------------------------
+ * #591: the 菜谱 tab was sparse. Same single-layer rhythm as the 食材 card
+ * (#568) and the recipe detail (#588), scoped to `.panel[data-view='home']` so
+ * those views, 更多 and 溯源 keep their own spacing and the shared `.chip-row`
+ * and `.recipe-row` base rules are untouched.
+ *
+ * Layers, kept apart and each tightened on the BLOCK axis only (the inline
+ * gutters are unchanged, so the edges still line up with the other tabs):
+ *   1. card padding + heading + meta line   (this panel)
+ *   2. the gap between rows                 (.recipe-grid)
+ *   3. a row's own padding and inner gaps   (.recipe-row)
+ *   4. the chip band                        (.chip-row, tokens scaled)
+ *
+ * Tap targets stay: the row's link keeps its 44px hit box (`min-height:
+ * var(--tap-min)` on `.recipe-row__link`, untouched), and the chips are labels,
+ * not controls, so their 44px band is what is given back. */
+.panel[data-view='home'] {
+  --chip-height: 24px;
+  --chip-pad-x: 7px;
+  --chip-font: 0.78rem;
+  padding: 0.6rem 0.85rem 0.85rem;
+}
+
+.panel[data-view='home'] h2 {
+  margin: 0 0 0.2rem;
+  font-size: 0.95rem;
+}
+
+.panel[data-view='home'] [data-role='meta'] {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.panel[data-view='home'] .recipe-grid {
+  gap: 8px;
+}
+
+.panel[data-view='home'] .recipe-row {
+  gap: 2px;
+  padding: 6px 10px 8px;
+}
+
+/* The link is the row's tap target, so it keeps `--tap-min`; only the gap
+ * between the name and the headline shrinks. */
+.panel[data-view='home'] .recipe-row__link {
+  gap: 0;
+}
+
+.panel[data-view='home'] .recipe-row__headline {
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+/* Wrap, don't scroll (#588's rule for the detail chips): a nowrap `.scroll-row`
+ * clipped the fifth ingredient to a half pill at the right edge. Wrapping keeps
+ * every pill whole and the row inside its card (scrollWidth === clientWidth). */
+.panel[data-view='home'] .chip-row {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  gap: 4px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.panel[data-view='home'] .list-section {
+  margin: 0.7rem 0 0.3rem;
+}
