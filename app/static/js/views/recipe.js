@@ -145,6 +145,18 @@ function appTimezone() {
   return (session && session.appTimezone) || null;
 }
 
+/**
+ * The note body minus the blank lines the reader puts in front of it.
+ *
+ * `white-space: pre-wrap` paints a leading `\n` as an empty line, which was the
+ * tall gap between the 做法 heading and the first step. Only whitespace-only
+ * lines BEFORE the first character are dropped; every later byte, indent and
+ * line break is the vault's own and is left exactly as read.
+ */
+export function dropLeadingBlankLines(text) {
+  return String(text).replace(/^(?:[ \t]*\r?\n)+/, '');
+}
+
 /** One `label: value` line, skipped when the server sent nothing.
  *
  * `format` composes the displayed text from the raw one. It exists so a derived
@@ -444,11 +456,14 @@ export function mount(root, params = {}) {
    * the re-application is a no-op there. */
   const resumeTop = readViewState().scrollTop;
 
-  const back = el('button', { type: 'button', class: 'button', text: '返回' });
+  const back = el('button', { type: 'button', class: 'button detail-back', text: '返回' });
   listen(back, 'click', () => goBack());
-  const backRow = el('div', { class: 'settings-actions' }, [back]);
 
   const title = el('h2', { text: name || '菜谱' });
+  // 返回 and the title share ONE row: the old full-height Back row above the
+  // title cost a whole button of vertical space on a 390px screen. The button
+  // keeps its 44px hit box (pwa.css), so only the wasted row is gone.
+  const topBar = el('div', { class: 'detail-top', dataset: { role: 'top-bar' } }, [back, title]);
   const head = el('div', { dataset: { role: 'head' } });
   const chipsSlot = el('div', { dataset: { role: 'chips-slot' } });
   const metaSlot = el('div', { dataset: { role: 'meta-slot' } });
@@ -497,9 +512,8 @@ export function mount(root, params = {}) {
   ]);
 
   root.appendChild(
-    el('section', { class: 'panel', dataset: { view: 'recipe' } }, [
-      backRow,
-      title,
+    el('section', { class: 'panel panel--detail', dataset: { view: 'recipe' } }, [
+      topBar,
       head,
       // Both hidden until `onReady` decides there is something to say: a
       // recipe with no 来源 and a blank 时长 gets no heading above no content.
@@ -1059,7 +1073,7 @@ export function mount(root, params = {}) {
               text: headline({ ingredients: slots, strict }),
             }),
           );
-          head.appendChild(el('p', { class: 'muted', dataset: { role: 'note-path' }, text: recipe.notePath || '' }));
+          head.appendChild(el('p', { class: 'muted detail-path', dataset: { role: 'note-path' }, text: recipe.notePath || '' }));
           const meta = metaPanel(recipe.source || [], recipe.durationMinutes ?? null);
           metaSlot.textContent = '';
           metaHead.hidden = meta === null;
@@ -1082,7 +1096,7 @@ export function mount(root, params = {}) {
                 // The note body VERBATIM: the vault's own bytes, through
                 // textContent, with `white-space: pre-wrap`. Never re-wrapped,
                 // never re-ordered, never re-typed as a list this app invented.
-                text: recipe.steps || '',
+                text: dropLeadingBlankLines(recipe.steps || ''),
               }),
             );
           }

@@ -930,3 +930,131 @@ code {
   text-decoration: none;
 }
 
+
+/* --- The recipe detail, compact -------------------------------------------
+ * Same single-layer density as the 食材 card (`.panel--flush`, #568): one card,
+ * tight block-axis spacing, the inline gutter kept. Everything is scoped to
+ * `.panel--detail`, so the list, 食材, 更多 and 溯源 keep their own rhythm and
+ * the shared `.settings-subhead` / `.field` / `.chip-row` rules are untouched.
+ *
+ * Layers, kept apart: card padding (here), the title bar (.detail-top), section
+ * headings (.settings-subhead), then content. Chips are re-sized with the chip
+ * TOKENS rather than a forked rule, so a bucket's paint is still defined once. */
+.panel--detail {
+  --chip-height: 28px;
+  --chip-pad-x: 9px;
+  --chip-font: 0.82rem;
+  padding: 0.6rem 0.85rem 0.85rem;
+}
+
+.panel--detail .muted {
+  line-height: 1.4;
+}
+
+/* 返回 beside the title instead of in a row above it. The button keeps the
+ * vendored 44px hit box; only the extra row is gone. `min-width: 0` on the
+ * title lets a long name wrap instead of widening the card. */
+.detail-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.detail-back {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+}
+
+.detail-top h2 {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.panel--detail .recipe-row__headline {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.panel--detail .detail-path {
+  margin: 0.1rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.panel--detail .settings-subhead {
+  margin: 0.8rem 0 0.25rem;
+  font-size: 0.9rem;
+}
+
+/* A label column sized to its words, not the 9em the history block needs: with
+ * 9em, `来源` sat a screen away from its value. The history's long labels wrap
+ * inside this width, as they already did inside 9em. */
+.panel--detail .fields {
+  gap: 0.15rem;
+  margin: 0.2rem 0;
+}
+
+.panel--detail .field__label {
+  flex: 0 0 6.5em;
+}
+
+/* 配方信息 has two short labels, so its rows share ONE max-content label column
+ * (grid, `.field` flattened with `display: contents`) and the value sits one
+ * gap after the longest label. Scoped by `data-role`, so the history block above
+ * keeps its fixed column for its long labels. */
+.panel--detail [data-role='recipe-meta'] {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.75rem;
+  row-gap: 0.15rem;
+}
+
+.panel--detail [data-role='recipe-meta'] .field {
+  display: contents;
+}
+
+.panel--detail [data-role='recipe-meta'] .field__label {
+  flex: none;
+}
+
+/* The "nothing here yet" boxes are notes, not cards: 16px of padding made the
+ * empty 烹饪工具 / 烹饪记录 sections the tallest things on the screen. */
+.panel--detail .empty-state {
+  padding: 0.45rem 0.65rem;
+  gap: 2px;
+}
+
+.panel--detail .empty-state__title {
+  font-size: 0.9rem;
+}
+
+.panel--detail .field__value {
+  font-size: 0.9rem;
+}
+
+/* Wrap, don't scroll: a nowrap `.scroll-row` clipped the sixth ingredient to a
+ * half pill at the right edge. The 44px hit padding is for tappable chips; these
+ * are labels (see .chip), so the row is only as tall as its pills. */
+.panel--detail .chip-row {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  gap: 6px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.panel--detail .steps {
+  line-height: 1.5;
+  font-size: 0.95rem;
+}
+
+.panel--detail .settings-actions {
+  padding-top: 0.4rem;
+}

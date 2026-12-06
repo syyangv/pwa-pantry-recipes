@@ -59,7 +59,10 @@ const { initRouter } = await import('../../app/static/js/router.js');
 const intents = await import('../../app/static/js/domain-intents.js');
 const api = await import('../../app/static/js/api.js');
 const { mount: mountHome } = await import('../../app/static/js/views/home.js');
-const { mount: mountRecipe, MEALS, OFFLINE_REASON, TRACKER_BADGE, todayIn, ageInDays, ageLabel } =
+const {
+  mount: mountRecipe, MEALS, OFFLINE_REASON, TRACKER_BADGE, todayIn, ageInDays, ageLabel,
+  dropLeadingBlankLines,
+} =
   await import('../../app/static/js/views/recipe.js');
 
 const { emptyState, errorState, loadPanel, sourceUnavailableState, isSourceUnavailable } = panels;
@@ -750,8 +753,9 @@ test('the detail renders headline, chips, tools, verbatim steps, and the history
       assert.equal(tool.className.includes(bucket), false, `a tool wears ${bucket}`);
     }
   }
-  // The note body VERBATIM, including the leading newline the reader emits.
-  assert.equal(dom.byData('steps')[0].textContent, '\n- 腌制\n- 烤 40 分钟');
+  // The note body, verbatim except for the blank lines the reader emits in front
+  // (they painted as a gap under the 做法 heading); later bytes are untouched.
+  assert.equal(dom.byData('steps')[0].textContent, '- 腌制\n- 烤 40 分钟');
   const history = textOf(dom.byData('history')[0]);
   assert.ok(history.includes('做过次数'));
   assert.ok(history.includes('4'));
@@ -1041,7 +1045,7 @@ test('the day with no daily note is this recipe own error state, not a blank rec
   assert.ok(tracker.textContent.includes('这一天还没有日记。'), 'the server message is not shown');
   // ... and the recipe itself is untouched.
   assert.equal(dom.byData('headline')[0].textContent, '4/6 ingredients found — missing: 香菇, 娃娃菜');
-  assert.equal(dom.byData('steps')[0].textContent, '\n- 腌制\n- 烤 40 分钟');
+  assert.equal(dom.byData('steps')[0].textContent, '- 腌制\n- 烤 40 分钟');
   unmount();
   dom.restore();
 });
@@ -2176,6 +2180,30 @@ test('a kitchen-tip detail renders its Markdown: headings, nested lists, emphasi
   dom.restore();
 });
 
+test('dropLeadingBlankLines trims only the blank lines in front of the body', () => {
+  assert.equal(dropLeadingBlankLines('\n\n- 腌制\n\n- 烤'), '- 腌制\n\n- 烤');
+  assert.equal(dropLeadingBlankLines(' \t\r\n- 腌制'), '- 腌制');
+  // First line's own indent and every later byte are the vault's, untouched.
+  assert.equal(dropLeadingBlankLines('\n  - 缩进\n'), '  - 缩进\n');
+  assert.equal(dropLeadingBlankLines('- 无空行'), '- 无空行');
+  assert.equal(dropLeadingBlankLines(''), '');
+});
+
+test('the detail puts 返回 and the title in ONE top bar', async () => {
+  const dom = install();
+  respondRecipe();
+  const unmount = mountRecipe(dom.root, { basename: '盐焗鸡' });
+  await settle();
+  const bar = dom.byData('top-bar')[0];
+  assert.ok(bar, 'no top bar');
+  const kids = bar.children || bar.childNodes;
+  assert.equal(kids[0].textContent, '返回');
+  assert.equal(kids[1].tagName, 'H2');
+  assert.ok(button(dom.root, '返回'), 'Back affordance lost');
+  unmount();
+  dom.restore();
+});
+
 test('a dish detail keeps its body VERBATIM even when it contains Markdown-looking text', async () => {
   const dom = install();
   respondRecipe();
@@ -2183,7 +2211,7 @@ test('a dish detail keeps its body VERBATIM even when it contains Markdown-looki
   await settle();
   const steps = dom.byData('steps')[0];
   assert.equal(steps.dataset.format, undefined);
-  assert.equal(steps.textContent, '\n- 腌制\n- 烤 40 分钟');
+  assert.equal(steps.textContent, '- 腌制\n- 烤 40 分钟');
   unmount();
   dom.restore();
 });
