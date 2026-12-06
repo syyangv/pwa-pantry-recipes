@@ -24,6 +24,11 @@
 # the staple is `酱油`. Suffix and not substring, so `蒸鱼豉油` and `老抽` are
 # recognised for what they are without either needing its own line here.
 #
+# `exclusions` are suffix exemptions checked **before** both rules. They exist
+# because a class rule can be right about the class and wrong about the food:
+# `黄油` ends in `油` but is a bought ingredient, not a cooking oil assumed on
+# hand. `植物油` / `橄榄油` / `芝麻油` / `香油` / `酱油` / `蚝油` remain staples.
+#
 # §9.9 writes this file as a bare list plus a `class_suffixes` key. That is not
 # valid YAML — a document is either a sequence or a mapping, not both — so the
 # two are nested under a `staples` key here. The contents are §9.9's list
@@ -62,3 +67,9 @@ staples:
   - 新奥尔良腌料
   - 窑鸡粉
 class_suffixes: [酱油, 醋, 油, 粉, 酒, 汁, 酱, 盐, 糖]
+# Suffix exemptions from the class rule. `黄油` ends in `油` but is a bought
+# ingredient, not a cooking oil assumed on hand; without this it would be a
+# staple. The entries are suffixes so `无盐黄油` / `有盐黄油` (and `peanut
+# butter`) are covered without listing every spelling. `植物油` / `橄榄油` /
+# `芝麻油` / `香油` / `酱油` / `蚝油` are untouched.
+exclusions: [黄油, butter]

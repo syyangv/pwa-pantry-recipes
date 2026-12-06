@@ -197,7 +197,7 @@ def test_the_schemas_declare_the_versions_the_loaders_accept() -> None:
     staples = yaml.safe_load(STAPLES_SOURCE.read_text(encoding="utf-8"))
     assert set(synonyms) == {"version", "synonyms"}
     assert synonyms["version"] == SYNONYMS_VERSION == 1
-    assert set(staples) == {"version", "staples", "class_suffixes"}
+    assert set(staples) == {"version", "staples", "class_suffixes", "exclusions"}
     assert staples["version"] == STAPLES_VERSION == 1
 
 
@@ -208,6 +208,7 @@ def test_the_loaded_lexicons_are_the_files_and_nothing_else() -> None:
     lexicon = load_staples(STAPLES_SOURCE)
     assert lexicon.staples == frozenset(staples["staples"])
     assert lexicon.class_suffixes == tuple(staples["class_suffixes"])
+    assert lexicon.exclusions == frozenset(staples["exclusions"])
 
 
 def test_the_staples_list_is_nine_9s_specification_verbatim() -> None:
@@ -224,6 +225,21 @@ def test_the_staples_list_is_nine_9s_specification_verbatim() -> None:
     assert tuple(document["staples"]) == SPEC_STAPLES
     assert len(lexicon.staples) == 25
     assert lexicon.class_suffixes == SPEC_CLASS_SUFFIXES
+
+
+def test_butter_is_excluded_from_the_oil_class_rule() -> None:
+    """#600: `黄油` ends in `油`, but it is not an assumed cooking staple.
+
+    The class rule is a class assumption, and a class rule that is right about
+    `油` and wrong about butter is exactly the case an exemption exists for.
+    `无盐黄油` / `有盐黄油` / `peanut butter` are covered by the suffix, so the
+    data file does not need a line for every spelling.
+    """
+    lexicon = load_staples(STAPLES_SOURCE)
+    for name in ("黄油", "无盐黄油", "有盐黄油", "发酵黄油", "butter", "Butter", "peanut butter"):
+        assert lexicon.is_staple(name) is False, name
+    for name in ("植物油", "橄榄油", "芝麻油", "香油", "酱油", "蚝油"):
+        assert lexicon.is_staple(name) is True, name
 
 
 def test_the_class_suffix_rule_reaches_what_the_spec_lists() -> None:
@@ -466,6 +482,22 @@ def test_an_undecodable_synonym_lexicon_fails_closed(tmp_path: Path) -> None:
         (
             "version: 1\nstaples: [油, 油]\nclass_suffixes: [油]\n",
             "a duplicate name",
+        ),
+        (
+            "version: 1\nstaples: [油]\nclass_suffixes: [油]\nexclusions: 黄油\n",
+            "exclusions is a string, not a list",
+        ),
+        (
+            "version: 1\nstaples: [油]\nclass_suffixes: [油]\nexclusions: ['  黄油  ']\n",
+            "a padded exclusion",
+        ),
+        (
+            "version: 1\nstaples: [油]\nclass_suffixes: [油]\nexclusions: [黄油, 黄油]\n",
+            "a duplicate exclusion",
+        ),
+        (
+            "version: 1\nstaples: [油]\nclass_suffixes: [油]\nexclusions: [83]\n",
+            "a Pantry Item id as an exclusion",
         ),
     ],
 )

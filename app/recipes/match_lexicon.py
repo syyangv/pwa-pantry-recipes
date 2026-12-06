@@ -63,7 +63,7 @@ SYNONYMS_SOURCE: Final[Traversable] = files(__package__).joinpath("lexicon", "sy
 STAPLES_SOURCE: Final[Traversable] = files(__package__).joinpath("lexicon", "staples.yaml")
 
 _KNOWN_SYNONYM_KEYS: Final = frozenset({"version", "synonyms"})
-_KNOWN_STAPLE_KEYS: Final = frozenset({"version", "staples", "class_suffixes"})
+_KNOWN_STAPLE_KEYS: Final = frozenset({"version", "staples", "class_suffixes", "exclusions"})
 _KNOWN_ENTRY_KEYS: Final = frozenset({"canonical", "match", "families"})
 
 #: A name is not a paragraph. The same shape `app/pantry/stock.py` uses for its
@@ -124,6 +124,7 @@ class StaplesLexicon:
 
     staples: frozenset[str]
     class_suffixes: tuple[str, ...]
+    exclusions: frozenset[str] = frozenset()
 
     def is_staple(self, name: str) -> bool:
         """True when `name` is on the list, or is a class-suffix form of one.
@@ -133,8 +134,16 @@ class StaplesLexicon:
         matched whole — never as a substring — so `芝麻` is not a staple because
         `芝麻油` is, which is the distinction the live data turns on: `芝麻油` is
         assumed on hand, plain `芝麻` is not.
+
+        `exclusions` is checked **before** the list and the suffix rule, and is
+        itself a suffix rule: `黄油` and `无盐黄油` both end in `油`, so a class
+        assumption would call butter a cooking oil. It is not. The same list
+        covers English `butter` and `peanut butter` without a second spelling
+        table.
         """
         key = _fold(name)
+        if any(key.endswith(_fold(exclusion)) for exclusion in self.exclusions):
+            return False
         if key in self.staples:
             return True
         return any(key.endswith(_fold(suffix)) for suffix in self.class_suffixes)
@@ -194,12 +203,15 @@ def load_synonyms(source: Traversable | None = None) -> tuple[SynonymEntry, ...]
 def load_staples(source: Traversable | None = None) -> StaplesLexicon:
     """Return the Seasonings allowlist declared by `source`, or raise.
 
-    Same refusal list as the synonym loader, with `class_suffixes` in place of
-    the per-entry fields. `class_suffixes` is **required and non-empty** even
-    though it is optional-looking behaviour: an empty list would leave §9.9's
-    `X酱油 → 酱油` rule silently dead, and a rule that is dead but present is
-    the shape of bug nobody notices. A Pantry Item id can never appear in
-    either list, so an all-digits name is refused in both.
+    Same refusal list as the synonym loader, with `class_suffixes` and an
+    optional `exclusions` list in place of the per-entry fields. `class_suffixes`
+    is **required and non-empty** even though it is optional-looking behaviour:
+    an empty list would leave §9.9's `X酱油 → 酱油` rule silently dead, and a rule
+    that is dead but present is the shape of bug nobody notices. `exclusions` is
+    optional because a lexicon with no exceptions is legitimate; when present it
+    is a list of suffixes checked before the class rule (`黄油` is the shipped
+    case). A Pantry Item id can never appear in any list, so an all-digits name
+    is refused.
     """
     resolved = STAPLES_SOURCE if source is None else source
     if not resolved.is_file():
@@ -229,7 +241,16 @@ def load_staples(source: Traversable | None = None) -> StaplesLexicon:
     if not checked:
         raise ConfigurationError("empty_staples_lexicon_class_suffixes")
     _refuse_duplicates(checked, "staples_lexicon_class_suffixes")
-    return StaplesLexicon(staples=frozenset(staples), class_suffixes=checked)
+    raw_exclusions = document.get("exclusions", [])
+    if not isinstance(raw_exclusions, list):
+        raise ConfigurationError("invalid_staples_lexicon_exclusions")
+    exclusions = _read_names(raw_exclusions, "staples_lexicon_exclusions", "exclusions")
+    _refuse_duplicates(exclusions, "staples_lexicon_exclusions")
+    return StaplesLexicon(
+        staples=frozenset(staples),
+        class_suffixes=checked,
+        exclusions=frozenset(exclusions),
+    )
 
 
 def synonym_index(entries: tuple[SynonymEntry, ...]) -> dict[str, SynonymEntry]:

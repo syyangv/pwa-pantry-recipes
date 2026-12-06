@@ -1166,6 +1166,34 @@ def test_the_corrected_emoji_only_lists_reach_the_ladder_as_the_spec_states() ->
         assert parse_ingredient_value(emoji).parse_method == "emoji_only", emoji
 
 
+# --- the staple class and its one shipped exemption ----------------------
+
+
+@pytest.mark.parametrize(
+    "raw", ["黄油", "黄油 15g", "无盐黄油", "有盐黄油", "butter", "peanut butter"]
+)
+def test_butter_is_never_a_staples_assumption(raw: str) -> None:
+    """#600: a `调料` of butter is not assumed on hand.
+
+    `黄油` ends in `油`, which is one of the nine class suffixes, so before the
+    exclusion it resolved as `staples` and a recipe that needs butter read as
+    found. `黄油 15g` is the parser + class rule together: P1 strips the
+    quantity, and the exemption still refuses `黄油`.
+    """
+    result = resolve(raw, CATALOG, source="调料")
+    assert result.match_method != "staples", raw
+    assert result.match_method == "unresolved", raw
+    assert result.pantry_item_id is None, raw
+
+
+@pytest.mark.parametrize("raw", ["植物油", "橄榄油", "芝麻油", "香油", "酱油", "蚝油"])
+def test_real_cooking_oils_and_condiments_remain_staples(raw: str) -> None:
+    """The exemption is a food, not the `油` class: the class rule still works."""
+    result = resolve(raw, CATALOG, source="调料")
+    assert result.match_method == "staples", raw
+    assert result.pantry_item_id is None, raw
+
+
 # --- the corpus the reported numbers are quoted against -------------------
 
 
