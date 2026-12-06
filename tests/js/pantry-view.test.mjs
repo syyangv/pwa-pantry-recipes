@@ -301,7 +301,36 @@ test('a row shows the Pantry.md name, the in-stock state, and the recipe links',
     assert.ok(!textOf(greens).includes('取自 Pantry.md'));
     const link = greens.querySelector('[data-role="recipe-link"]');
     assert.equal(link.getAttribute('href'), '#/recipe/%E6%8B%8C%E7%A9%BA%E5%BF%83%E8%8F%9C');
-    assert.equal(link.textContent, '拌空心菜');
+    assert.equal(link.querySelector('.ing-recipe__name').textContent, '拌空心菜');
+  } finally {
+    unmount();
+    dom.restore();
+  }
+});
+
+test('related recipe links show a distinct class and readable 材料 status for each state', async () => {
+  const stocked = slot(0, { pantryItemId: 83, inStock: true });
+  const seasoning = slot(1, { pantryItemId: 83, inStock: true, isSeasoning: true });
+  const missing = slot(2);
+  const { dom, unmount, rows } = await render({ recipes: [
+    recipe('齐全', [stocked]),
+    recipe('部分', [stocked, missing]),
+    recipe('均缺', [seasoning, missing]),
+    recipe('仅调料', [seasoning]),
+  ] });
+  try {
+    const links = rows.find((node) => node.dataset.id === '83')
+      .querySelectorAll('[data-role="recipe-link"]');
+    assert.deepEqual(links.map((link) => [
+      link.dataset.note,
+      link.className,
+      link.querySelector('.ing-recipe__status')?.textContent,
+    ]), [
+      ['齐全', 'ing-recipe ing-recipe--all', '材料齐全'],
+      ['部分', 'ing-recipe ing-recipe--partial', '材料部分在货'],
+      ['均缺', 'ing-recipe ing-recipe--none', '材料均缺'],
+      ['仅调料', 'ing-recipe ing-recipe--not-applicable', '无材料'],
+    ]);
   } finally {
     unmount();
     dom.restore();

@@ -76,12 +76,9 @@
  * knows still gets its own row, because that row comes from the line, not from
  * a slot.
  *
- * **NO RECIPE SCORE IS PRINTED ON A ROW.** Each nested recipe carries the
- * server's `found`/`total`, but that is the score of the WHOLE recipe, not of
- * this ingredient's contribution to it, and putting it beside an ingredient
- * would read as "this item is 3/6 of your dinner". The 菜谱 tab is where a
- * score belongs. The numbers are carried so a caller that wants them has them,
- * and this view does not want them.
+ * **RECIPE LINKS REPORT STOCK FOR THE WHOLE 材料 LIST.** They do not use the
+ * server's `found`/`total` score, which can include Seasoning in strict mode
+ * and can credit manual matches and assumed staples without Pantry Stock.
  *
  * **THE ORDER IS A TOTAL ORDER, DETERMINED WITHOUT A CLOCK OR A LOCALE.** In
  * stock first, then name by code point, then id ascending — the same
@@ -112,6 +109,21 @@ function slotCandidateIds(slot) {
   if (Array.isArray(ids) && ids.length > 0) return ids;
   const id = slot && slot.pantryItemId;
   return id === null || id === undefined ? [] : [id];
+}
+
+function mainAvailability(slots) {
+  let total = 0;
+  let stocked = 0;
+  for (const slot of slots) {
+    if (!slot || slot.isSeasoning) continue;
+    total += 1;
+    // The server sets inStock when ANY candidate has Pantry Stock. Count once
+    // per slot, including unresolved slots in the denominator.
+    if (slot.inStock === true) stocked += 1;
+  }
+  if (total === 0) return 'not-applicable'; // No 材料 is not “all stocked”.
+  if (stocked === total) return 'all';
+  return stocked > 0 ? 'partial' : 'none';
 }
 
 function byCodePoint(a, b) {
@@ -264,6 +276,7 @@ export function buildIngredientIndex(payload) {
 
   for (const recipe of recipes) {
     const slots = Array.isArray(recipe && recipe.ingredients) ? recipe.ingredients : [];
+    const availability = mainAvailability(slots);
     for (const slot of slots) {
       const ids = slotCandidateIds(slot);
       if (!ids.length) continue;
@@ -287,7 +300,13 @@ export function buildIngredientIndex(payload) {
         // could disagree with the list tab about the same recipe.
         let entry = item.byRecipe.get(recipe.noteName);
         if (!entry) {
-          entry = { noteName: recipe.noteName, found: recipe.found, total: recipe.total, slots: [] };
+          entry = {
+            noteName: recipe.noteName,
+            found: recipe.found,
+            total: recipe.total,
+            mainAvailability: availability,
+            slots: [],
+          };
           item.byRecipe.set(recipe.noteName, entry);
         }
         entry.slots.push(ref);

@@ -116,6 +116,13 @@ export const STATE_LABELS = Object.freeze({
   'out-of-stock': '不在库存',
 });
 
+const RECIPE_AVAILABILITY_LABELS = {
+  all: '材料齐全',
+  partial: '材料部分在货',
+  none: '材料均缺',
+  'not-applicable': '无材料',
+};
+
 /** Where the row's name came from, said on the row. See the header note.
  *
  * The stock side is the default and needs no sentence: printing "取自 Pantry.md"
@@ -166,11 +173,16 @@ function recipeLinks(item) {
     { class: 'ing-recipes', dataset: { role: 'item-recipes', count: String(item.recipes.length) } },
     item.recipes.map((entry) =>
       el('a', {
-        class: 'ing-recipe',
+        class: `ing-recipe ing-recipe--${entry.mainAvailability}`,
         href: `#/recipe/${encodeURIComponent(entry.noteName)}`,
         dataset: { role: 'recipe-link', note: entry.noteName },
-        text: entry.noteName,
-      }),
+      }, [
+        el('span', { class: 'ing-recipe__name', text: entry.noteName }),
+        el('span', {
+          class: 'ing-recipe__status',
+          text: RECIPE_AVAILABILITY_LABELS[entry.mainAvailability],
+        }),
+      ]),
     ),
   );
 }

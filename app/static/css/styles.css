@@ -917,17 +917,63 @@ code {
 }
 
 .ing-recipe {
+  display: flex;
+  align-items: baseline;
+  align-content: center;
+  flex-wrap: wrap;
+  column-gap: 0.45em;
   flex: 0 0 auto;
-  /* vendored pwa.css gives every `a` a 44px minimum box; a compact pill opts out. */
-  min-width: 0;
-  min-height: 0;
-  padding: 0 0.55em;
+  /* Override the vendored 44px minimum, but keep a 24px minimum target. */
+  box-sizing: border-box;
+  min-width: 24px;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 1px 0.65em;
   border: 1px solid var(--border);
   border-radius: 999px;
-  color: var(--accent);
+  background: var(--bg-elev);
+  color: var(--fg);
+  justify-content: center;
   font-size: 0.75rem;
   line-height: 1.5;
   text-decoration: none;
+}
+
+.ing-recipe--all {
+  background: var(--chip-found-bg);
+  color: var(--chip-found-fg);
+  border-color: var(--chip-found-border);
+}
+
+.ing-recipe--partial {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border-color: var(--warn-border);
+}
+
+.ing-recipe--none {
+  background: var(--chip-missing-bg);
+  color: var(--chip-missing-fg);
+  border-color: var(--chip-missing-border);
+}
+
+.ing-recipe__name {
+  overflow-wrap: anywhere;
+}
+
+.ing-recipe__status {
+  border-inline-start: 1px solid currentColor;
+  padding-inline-start: 0.45em;
+  white-space: nowrap;
+}
+
+.ing-recipe:hover .ing-recipe__name {
+  text-decoration: underline;
+}
+
+.ing-recipe:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
 }
 
 

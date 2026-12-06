@@ -124,6 +124,33 @@ const byId = (index, id) => index.items.find((item) => item.id === id);
 
 /* --- the rules ---------------------------------------------------------- */
 
+test('recipe availability counts only stocked 材料, including slots with no Pantry Item', () => {
+  const stockedSeasoning = slot({ isSeasoning: true });
+  const missingSeasoning = slot({ isSeasoning: true, inStock: false, pantryItemId: null });
+  const unresolved = slot({ pantryItemId: null, inStock: false, matchMethod: 'unresolved' });
+  const assumed = slot({ pantryItemId: null, inStock: false, matchMethod: 'staples' });
+  const manual = slot({ pantryItemId: 999, inStock: false, matchMethod: 'manual' });
+  for (const strict of [0, 1]) {
+    const index = buildIngredientIndex(payload([
+      recipe('all', [slot(), missingSeasoning], { found: 1, total: 2 }),
+      recipe('some', [slot(), unresolved], { found: 1, total: 2 }),
+      recipe('none', [unresolved, stockedSeasoning], { found: 1, total: 2 }),
+      recipe('no-main', [stockedSeasoning]),
+      recipe('assumed-not-stocked', [assumed, manual, stockedSeasoning], { found: 3, total: 3 }),
+    ], { strict }));
+    assert.deepEqual(byId(index, 83).recipes.map(({ noteName, mainAvailability }) =>
+      [noteName, mainAvailability]), [
+      ['all', 'all'],
+      ['some', 'partial'],
+      ['none', 'none'],
+      ['no-main', 'not-applicable'],
+      ['assumed-not-stocked', 'none'],
+    ]);
+    // The same recipe has the same result on its Seasoning and manual-item rows.
+    assert.equal(byId(index, 999).recipes[0].mainAvailability, 'none');
+  }
+});
+
 test('a Pantry Item known to both sides is named by the user Pantry.md line', () => {
   const index = buildIngredientIndex(
     payload([recipe('拌空心菜', [slot({ parsedName: '空心菜' })])]),
@@ -171,6 +198,7 @@ test('a multi-candidate slot attaches the recipe ONLY to the stocked sibling', (
     assert.equal(index.counts.inStockWithoutRecipe, 0);
     const stocked = byId(index, stockedId);
     assert.deepEqual(stocked.recipes.map((entry) => entry.noteName), ['葱油面']);
+    assert.equal(stocked.recipes[0].mainAvailability, 'all', 'any stocked candidate satisfies the slot');
     assert.equal(stocked.slotCount, 1);
     assert.equal(stocked.state, IN_STOCK);
     assert.equal(stocked.name, name);
