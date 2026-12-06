@@ -149,6 +149,13 @@ OVERLAP_RELATIONS: Final[frozenset[str]] = frozenset(
     }
 )
 
+#: Non-food families never appear as alias candidates. A synonym entry asserts
+#: "these names are the same food", and `skip`/`6` are supplements, medications
+#: and household goods — a row the ladder refuses on category alone is not an
+#: alias target. They stay in the catalog's candidate universe (the app refuses
+#: them at match time); this list only keeps them out of the triage evidence.
+NON_FOOD_FAMILIES: Final[frozenset[str]] = frozenset({"6", "skip"})
+
 #: Strongest relation first. A group that saw one row through two recipes keeps
 #: the stronger relation, so the display does not depend on recipe order.
 _RELATION_RANK: Final[dict[str, int]] = {
@@ -427,7 +434,7 @@ def _candidate(result: MatchResult, in_stock: frozenset[int]) -> dict[int, Candi
     """
     merged: dict[int, Candidate] = {}
     for row in result.candidates:
-        if row.relation not in OVERLAP_RELATIONS:
+        if row.relation not in OVERLAP_RELATIONS or row.family in NON_FOOD_FAMILIES:
             continue
         merged[row.pantry_item_id] = Candidate(
             item_id=row.pantry_item_id,
@@ -440,7 +447,11 @@ def _candidate(result: MatchResult, in_stock: frozenset[int]) -> dict[int, Candi
             in_stock=row.pantry_item_id in in_stock,
         )
     for miss in result.near_misses:
-        if miss.relation not in OVERLAP_RELATIONS or miss.pantry_item_id in merged:
+        if (
+            miss.relation not in OVERLAP_RELATIONS
+            or miss.pantry_item_id in merged
+            or miss.family in NON_FOOD_FAMILIES
+        ):
             continue
         merged[miss.pantry_item_id] = Candidate(
             item_id=miss.pantry_item_id,

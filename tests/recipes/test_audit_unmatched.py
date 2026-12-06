@@ -60,6 +60,7 @@ _ROWS: tuple[tuple[str, str, str | None], ...] = (
     ("Shampoo", "1.1", "Shampoo"),
     ("宛禾 土豆粉螺蛳粉 436 克", "2", None),
     ("米醋 500 毫升", "1.1c", None),
+    ("Air Purifier with Basil Scent", "skip", None),
 )
 
 _RECIPES: dict[str, str] = {
@@ -97,6 +98,14 @@ tags:
   - Recipe
 材料:
   - 蒜
+调料: []
+---
+""",
+    "香料菜.md": """---
+tags:
+  - Recipe
+材料:
+  - 香料
 调料: []
 ---
 """,
@@ -215,16 +224,16 @@ def _hash_tree(root: Path) -> dict[str, str]:
 def test_counts_and_catalog_shape(module: Any, tree: dict[str, Path]) -> None:
     report = _build(module, tree)
     assert report.mode == "audit"
-    assert report.recipe_count == 5
-    assert report.recipe_count_with_slots == 4
+    assert report.recipe_count == 6
+    assert report.recipe_count_with_slots == 5
     assert report.empty_recipes == ("空菜",)
     assert report.skipped_recipes == ()
-    assert report.catalog_rows == 7
-    assert report.candidate_rows == 6
+    assert report.catalog_rows == 8
+    assert report.candidate_rows == 7
     assert report.excluded_rows == 1
     assert report.stock_lines == 3  # `# 4 零食` is skipped by the Stock Join
     assert report.stock_ids == 3
-    assert report.material_slots == 6
+    assert report.material_slots == 7
     assert report.material_linked == 3
     assert report.seasoning_slots == 2
     assert report.seasoning_linked == 1
@@ -236,7 +245,12 @@ def test_unresolved_groups_merge_recipes_and_keep_sources_apart(
 ) -> None:
     report = _build(module, tree)
     keys = {(group.source, group.name) for group in report.unresolved}
-    assert keys == {("材料", "土豆"), ("材料", "/"), ("材料", "蒜")}
+    assert keys == {
+        ("材料", "土豆"),
+        ("材料", "/"),
+        ("材料", "蒜"),
+        ("材料", "香料"),
+    }
     potato = next(group for group in report.unresolved if group.name == "土豆")
     assert potato.recipes == ("土豆菜",)
     assert potato.slots == 1
@@ -278,6 +292,15 @@ def test_misfiled_staple_is_flagged_not_silently_resolved(
     assert garlic.existing_alias == "Garlic"
 
 
+def test_non_food_rows_are_never_alias_candidates(
+    module: Any, tree: dict[str, Path]
+) -> None:
+    report = _build(module, tree)
+    spice = next(group for group in report.unresolved if group.name == "香料")
+    assert spice.existing_alias == "Basil"
+    assert spice.candidates == ()
+
+
 def test_seasoning_staples_are_counted_and_not_reported_unresolved(
     module: Any, tree: dict[str, Path]
 ) -> None:
@@ -314,7 +337,7 @@ def test_markdown_names_the_three_sections_and_never_lists_a_snack(
 def test_item_ids_classify_linked_candidate_excluded_and_unknown(
     module: Any, tree: dict[str, Path]
 ) -> None:
-    report = _build(module, tree, item_ids=(1, 2, 3, 4, 5, 6, 7, 999))
+    report = _build(module, tree, item_ids=(1, 2, 3, 4, 5, 6, 7, 8, 999))
     statuses = {item.item_id: item.status for item in report.items}
     assert statuses == {
         1: "linked",
@@ -324,6 +347,7 @@ def test_item_ids_classify_linked_candidate_excluded_and_unknown(
         5: "area-excluded",
         6: "candidate",
         7: "unlinked",
+        8: "non-food",
         999: "unknown",
     }
     assert report.unknown_ids == (999,)
@@ -333,6 +357,7 @@ def test_item_ids_classify_linked_candidate_excluded_and_unknown(
     assert by_id[4].in_stock is False
     assert by_id[5].area == "Shampoo"
     assert by_id[6].candidate_for == (("土豆", "材料"),)
+    assert by_id[8].candidate_for == ()
 
 
 def test_item_ids_filter_both_the_unresolved_and_orphan_sections(
@@ -408,10 +433,10 @@ def test_json_is_structured_and_keeps_chinese_unescaped(
     payload = json.loads(capsys.readouterr().out)
     assert payload["schemaVersion"] == 1
     assert payload["mode"] == "audit"
-    assert payload["recipes"]["count"] == 5
-    assert payload["recipes"]["withSlots"] == 4
+    assert payload["recipes"]["count"] == 6
+    assert payload["recipes"]["withSlots"] == 5
     assert payload["recipes"]["empty"] == 1
-    assert payload["catalog"] == {"rows": 7, "candidates": 6, "areaExcluded": 1}
+    assert payload["catalog"] == {"rows": 8, "candidates": 7, "areaExcluded": 1}
     assert payload["stock"] == {"lines": 3, "joinedIds": 3}
     potato = next(group for group in payload["unresolved"] if group["name"] == "土豆")
     assert potato["existingAlias"] == "Potato"
