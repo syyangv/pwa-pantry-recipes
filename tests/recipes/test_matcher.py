@@ -437,6 +437,79 @@ def test_clam_synonym_still_refuses_the_prepared_rice_kit_in_the_same_family() -
     assert unguarded.pantry_item_id == kit.id
 
 
+#: The three live rows #592 is about, plus the foods a careless `葱` alias would
+#: swallow. Ids and names are the live catalog's; the committed 178-row snapshot
+#: predates all four, so they are restated here rather than read from it.
+SCALLION_ROWS: Final = synthetic_catalog(
+    [
+        (160, "小巷口 老上海蟹壳黄 葱香馅 冷冻 360 克", "1.2s", "[]"),
+        (208, "青葱 1 把", "1.1", "[]"),
+        (245, "大头葱 1 把", "1.1", "[]"),
+        (300, "洋葱 3 个", "1.1", "[]"),
+        (301, "葱油饼 冷冻 400 克", "1.2", "[]"),
+    ]
+)
+
+
+@pytest.mark.parametrize("source", ["材料", "调料"])
+def test_scallion_in_a_recipe_resolves_to_the_big_headed_scallion_row(source: str) -> None:
+    """#592: `大头葱 1 把` (245) is a scallion, so a recipe's `葱` finds it."""
+    result = resolve("葱", SCALLION_ROWS, source=source)
+    assert (result.match_method, result.match_tier, result.pantry_item_id) == (
+        "synonym", 6, 245
+    )
+
+
+def test_a_stocked_big_headed_scallion_satisfies_scallion() -> None:
+    parsed = parse_ingredient_value("葱")
+    stocked = matcher.resolve_ingredient(
+        parsed, corpus_stock(frozenset({245})), SCALLION_ROWS, source="调料"
+    )
+    assert (stocked.pantry_item_id, stocked.in_stock) == (245, True)
+    bought_and_gone = matcher.resolve_ingredient(
+        parsed, corpus_stock(frozenset()), SCALLION_ROWS, source="调料"
+    )
+    assert (bought_and_gone.pantry_item_id, bought_and_gone.in_stock) == (245, False)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"), [("大头葱", 245), ("青葱", 208), ("洋葱", 300), ("葱油饼", 301)]
+)
+def test_scallion_alias_leaves_every_neighbouring_name_on_its_own_row(
+    raw: str, expected: int
+) -> None:
+    result = resolve(raw, SCALLION_ROWS)
+    assert result.pantry_item_id == expected
+    assert result.match_method != "synonym"
+
+
+@pytest.mark.parametrize("name", ["洋葱 3 个", "青葱 1 把", "葱油饼 冷冻 400 克"])
+def test_scallion_never_reaches_onion_spring_onion_or_scallion_pancake(name: str) -> None:
+    """Without a `大头葱` row, `葱` reaches nothing: it is not a substring rule."""
+    catalog = synthetic_catalog([(1, name, "1.1", "[]")])
+    assert resolve("葱", catalog, source="材料").pantry_item_id is None
+    assert resolve("葱", catalog, source="调料").match_method == "staples"
+
+
+def test_scallion_never_reaches_the_scallion_filled_bun_on_the_committed_catalog() -> None:
+    """Row 160 contains `葱` but only inside `葱香馅`, which is not a whole segment."""
+    for source in ("材料", "调料"):
+        assert resolve("葱", CATALOG, source=source).pantry_item_id is None
+    assert resolve("葱", CATALOG, source="调料").match_method == "staples"
+    assert resolve("葱", SCALLION_ROWS).rejected_by(160) == ("segment_boundary",)
+
+
+def test_scallion_synonym_refuses_a_whole_segment_in_the_wrong_family() -> None:
+    snacks = synthetic_catalog([(1, "大头葱 味 薯片", "4", "[]")])
+    refused = resolve("葱", snacks)
+    assert refused.pantry_item_id is None
+    # The audit also carries tier 5's segment objection to the bare `葱` token;
+    # what this test owns is that the synonym tier adds the family refusal.
+    assert "category_family" in refused.rejected_by(1)
+    unguarded = resolve("葱", snacks, guards=matcher.MatchGuards(category_family=False))
+    assert unguarded.pantry_item_id == 1
+
+
 def test_matcha_powder_matches_pure_matcha_not_a_latte_mix() -> None:
     result = resolve("抹茶粉", CATALOG)
     assert (result.match_method, result.match_tier, result.pantry_item_id) == (

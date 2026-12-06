@@ -95,7 +95,7 @@ SPEC_LATIN_NAMES: Final[frozenset[str]] = frozenset(
 )
 
 
-REVIEWED_LATIN_NAMES: Final = SPEC_LATIN_NAMES | {"clams", "Matcha Green Tea Powder"}
+REVIEWED_LATIN_NAMES: Final = SPEC_LATIN_NAMES | {"clams", "Matcha Green Tea Powder", "Scallion"}
 
 
 def _write_synonyms(directory: Path, body: str) -> Path:
@@ -613,7 +613,7 @@ def test_every_synonym_entry_names_a_food_class_the_catalog_actually_has() -> No
         for entry in SYNONYMS
         if not reachable.get(entry.canonical, set()) & set(entry.families)
     )
-    # 13 of the 30 entries can reach a row whose Pantry Category family their own
+    # 14 of the 31 entries can reach a row whose Pantry Category family their own
     # allowlist admits. 16 of the other 17 name foods the user has never bought —
     # a curated list restricted to what is already in a 178-row catalog would not
     # be curated at all — and the seventeenth is `Potato`, which reaches a row and
@@ -624,7 +624,7 @@ def test_every_synonym_entry_names_a_food_class_the_catalog_actually_has() -> No
         f"newly unreachable: {sorted(set(dead) - set(REVIEWED_UNREACHABLE_ENTRIES))}; "
         f"newly reachable: {sorted(set(REVIEWED_UNREACHABLE_ENTRIES) - set(dead))}"
     )
-    assert len(reachable) == 14, sorted(reachable)
+    assert len(reachable) == 15, sorted(reachable)
     for canonical, families in reachable.items():
         if canonical in REVIEWED_UNREACHABLE_ENTRIES:
             continue

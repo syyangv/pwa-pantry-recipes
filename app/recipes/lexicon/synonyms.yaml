@@ -163,3 +163,9 @@ synonyms:
   - canonical: Ginger
     match: [姜, 姜片]
     families: ["1.1", "1.2", "1.1c"]
+  # `大头葱` is a scallion, so a recipe's `葱` is satisfied by it. `洋葱` (onion)
+  # and `青葱` are deliberately NOT here: `洋葱` is a different food, and a pool
+  # holding two rows resolves to the lowest id, which would hide a stocked row.
+  - canonical: Scallion
+    match: [葱, 大头葱]
+    families: ["1.1", "1.2"]
