@@ -399,8 +399,7 @@ def test_negative_control_the_family_guard_disabled_resolves_to_a_snack(
 def source_of(raw: str) -> str:
     """The frontmatter key a probe token is written under in the real recipes.
 
-    `芝麻` and `蒜` are `调料`; the rest of the guard footprint comes from
-    `芝麻油` and `鸡蛋`, which are also `调料`, and `西兰花`, a `材料`.
+    `芝麻`, `蒜` and `鸡蛋` are `调料`; the guard footprint's `西兰花` is a `材料`.
     """
     return "材料" if raw == "西兰花" else "调料"
 
