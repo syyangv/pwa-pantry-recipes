@@ -44,8 +44,10 @@
 #     segment of `蒜香蒸茄子` (72) or `薯片蒜蓉面包味` (110); `土豆` is not a
 #     segment of `呀!土豆 薯条` (62); `芝麻` is not a segment of `芝麻烧饼` (102).
 #     That is why `Garlic` is spelled `Garlic` and never `Garlic-flavoured`.
-#   * every candidate must share ONE family, and that family must be in this
-#     entry's `families`. `Broccoli` is where this bites: `Cascadian Farm
+#   * every candidate must be in this entry's `families`; choosing a tier 6
+#     identity also requires all survivors to share ONE family. Checking
+#     stock for an already resolved slot does not. `Broccoli` is where the
+#     allowlist bites: `Cascadian Farm
 #     Broccoli Florets` (14) and `365 … Organic Broccoli Florets` (118) are
 #     `1.2`, while `Forward Greens Micro Broccoli` (154) is `1.1`. The entry
 #     allows `1.2` only — broccoli *florets*, which is the food a recipe
@@ -108,7 +110,7 @@ synonyms:
     match: [番茄, 西红柿]
     families: ["1.1", "1.2"]
   - canonical: Egg
-    match: [鸡蛋, 蛋]
+    match: [鸡蛋, 蛋, Eggs]
     families: ["1.1", "1.1d", "1.2"]
   - canonical: Rice
     match: [米饭, 白米饭]
@@ -131,6 +133,11 @@ synonyms:
     families: ["1.1", "1.2"]
   - canonical: Basil
     match: [香料, 罗勒]
+    families: ["1.1", "1.2"]
+  # The catalog spells Perilla as one segment, 韩国紫苏叶. List the whole
+  # segment rather than allowing 紫苏叶 to match arbitrary substrings.
+  - canonical: 韩国紫苏叶
+    match: [紫苏叶, 苏子叶]
     families: ["1.1", "1.2"]
   - canonical: focaccia
     match: [佛卡夏]
@@ -163,9 +170,8 @@ synonyms:
   - canonical: Ginger
     match: [姜, 姜片]
     families: ["1.1", "1.2", "1.1c"]
-  # `大头葱` is a scallion, so a recipe's `葱` is satisfied by it. `洋葱` (onion)
-  # and `青葱` are deliberately NOT here: `洋葱` is a different food, and a pool
-  # holding two rows resolves to the lowest id, which would hide a stocked row.
+  # Any of these scallions can satisfy a slot, even when the ladder adopts a
+  # different member for its audit. `洋葱` (onion) is a different food.
   - canonical: Scallion
-    match: [葱, 大头葱]
+    match: [葱, 大头葱, 青葱, 香葱]
     families: ["1.1", "1.2"]

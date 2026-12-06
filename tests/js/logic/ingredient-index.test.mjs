@@ -152,6 +152,47 @@ test('an item only a recipe mentions is named by the recipe and is NOT in stock'
   assert.deepEqual(item.stockLines, []);
 });
 
+test('either scallion candidate links the recipe, but only the joined one is in stock', () => {
+  const names = new Map([[208, '青葱'], [245, '大头葱']]);
+  const scallion = slot({
+    rawValue: '葱', parsedName: '葱', pantryItemId: 208, candidateItemIds: [208, 245],
+    inStock: true,
+  });
+  for (const [stockedId, name] of names) {
+    const index = buildIngredientIndex(
+      payload([recipe('葱油面', [scallion])], {
+        stockJoin: { lines: [{
+          ...STOCK_LINES[0], text: name, core: name, pantryItemIds: [stockedId],
+        }] },
+      }),
+    );
+    assert.equal(index.counts.slots, 1, 'two item edges are still one recipe slot');
+    assert.equal(index.counts.inStock, 1);
+    assert.equal(index.counts.inStockWithoutRecipe, 0);
+    for (const candidate of names.keys()) {
+      const item = byId(index, candidate);
+      assert.deepEqual(item.recipes.map((entry) => entry.noteName), ['葱油面']);
+      assert.equal(item.slotCount, 1);
+      assert.equal(item.state, candidate === stockedId ? IN_STOCK : OUT_OF_STOCK);
+    }
+    assert.equal(byId(index, stockedId).name, name);
+  }
+});
+
+test('absent or empty candidate lists fall back to the adopted id, not slot-level stock', () => {
+  const index = buildIngredientIndex(payload([
+    recipe('旧响应', [
+      slot({ pantryItemId: 208 }),
+      slot({ index: 1, pantryItemId: 245, candidateItemIds: [] }),
+      slot({ index: 2, pantryItemId: null, candidateItemIds: [] }),
+    ]),
+  ], { stockJoin: { lines: [] } }));
+  assert.equal(index.counts.slots, 2);
+  assert.deepEqual(index.items.map((item) => [item.id, item.state]), [
+    [208, OUT_OF_STOCK], [245, OUT_OF_STOCK],
+  ]);
+});
+
 test('an item with no name from either source is labelled by its id, not invented', () => {
   const index = buildIngredientIndex(
     payload([recipe('无名', [slot({ pantryItemId: 7, parsedName: null, rawValue: '' })])]),
@@ -235,6 +276,21 @@ test('recipes that use EITHER duplicate id land on the one merged row, once each
   assert.equal(milk.recipes[1].slots.length, 2);
   assert.equal(milk.slotCount, 3);
   assert.equal(index.counts.items, index.items.length);
+});
+
+test('a shared candidate slot is counted once on a merged stock row', () => {
+  const index = buildIngredientIndex(payload([
+    recipe('奶茶', [
+      slot({ pantryItemId: 90, candidateItemIds: [90, 116] }),
+      // 材料 and 调料 each number slots from 0: this is a second slot, not a duplicate.
+      slot({ pantryItemId: 116, candidateItemIds: [116], isSeasoning: true }),
+    ]),
+  ]));
+  const milk = byId(index, 90);
+  assert.deepEqual(milk.ids, [90, 116]);
+  assert.equal(index.counts.slots, 2);
+  assert.equal(milk.slotCount, 2);
+  assert.deepEqual(milk.recipes[0].slots.map((ref) => ref.isSeasoning), [false, true]);
 });
 
 test('a chain of shared lines (1+2, then 2+3) is one row, and unrelated ids stay apart', () => {

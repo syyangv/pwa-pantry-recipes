@@ -163,7 +163,7 @@ from ..pantry.stock import (
     StockJoinState,
 )
 from ..recipes.ingredients import parse_ingredient_value
-from ..recipes.matcher import MatchCandidate, resolve_ingredient
+from ..recipes.matcher import MatchCandidate, ingredient_class, resolve_ingredient
 from ..recipes.reader import RecipeNote, RecipeSnapshot
 from ..vault.pantry import PantryError
 from .envelope import api_error
@@ -661,6 +661,15 @@ class _Context:
         self, index: int, raw: str, row: IngredientMapping | None
     ) -> dict[str, Any]:
         if row is not None:
+            candidate_item_ids: tuple[int, ...]
+            if row.pantry_item_id is None:
+                candidate_item_ids = ()
+            elif row.match_method == "manual":
+                candidate_item_ids = (row.pantry_item_id,)
+            else:
+                candidate_item_ids = ingredient_class(
+                    row.parsed_name, row.pantry_item_id, row.candidates, self.catalog
+                )
             return _slot_body(
                 index=index,
                 raw=row.raw_value,
@@ -669,6 +678,7 @@ class _Context:
                 match_method=row.match_method,
                 match_tier=row.match_tier,
                 pantry_item_id=row.pantry_item_id,
+                candidate_item_ids=candidate_item_ids,
                 confidence=row.confidence,
                 candidates=row.candidates,
                 in_stock=self._in_stock,
@@ -690,6 +700,7 @@ class _Context:
             match_method="unresolved",
             match_tier=0,
             pantry_item_id=None,
+            candidate_item_ids=(),
             confidence=0.0,
             candidates=(),
             in_stock=self._in_stock,
@@ -737,19 +748,17 @@ def _is_missing(slot: dict[str, Any], strict: bool) -> bool:
 
 
 def _join_state_for(
-    join_state: dict[int, StockJoinState], pantry_item_id: int | None
+    join_state: dict[int, StockJoinState], candidate_item_ids: Sequence[int]
 ) -> StockJoinState:
-    """The Stock Join's state for one resolved id, or `unresolved` for no id.
-
-    A slot with no Pantry Item has no product for the join to have explained,
-    and `unresolved` is the honest reading of that. The two cases share a
-    string but are not derived from one another: an unresolved *match* is a
-    statement about the recipe->catalog join, and a `joined` stock state is a
-    statement about the Pantry.md->catalog join.
-    """
-    if pantry_item_id is None:
-        return "unresolved"
-    return join_state.get(pantry_item_id, "unresolved")
+    """Best Stock Join evidence for any eligible Pantry Item in the slot."""
+    best: StockJoinState = "unresolved"
+    for item_id in candidate_item_ids:
+        state = join_state.get(item_id)
+        if state == "joined":
+            return "joined"
+        if state == "override":
+            best = "override"
+    return best
 
 
 def _stock_join_body(join: StockJoin) -> dict[str, Any]:
@@ -851,6 +860,7 @@ def _slot_body(
     match_method: str,
     match_tier: int,
     pantry_item_id: int | None,
+    candidate_item_ids: Sequence[int],
     confidence: float,
     candidates: Sequence[MatchCandidate | CandidateRecord],
     in_stock: frozenset[int],
@@ -863,9 +873,8 @@ def _slot_body(
     rendered class: the client owns the CSS and the class name, and a server that
     owned a class name too would be a second vocabulary for one thing.
 
-    `stockJoinState` is looked up by the resolved id only. An unresolved slot
-    publishes `unresolved` because that is the honest join state for "no product",
-    and the two happen to share a name — they are not derived from one another.
+    `pantryItemId` is the adopted identity; `candidateItemIds` are the items
+    that can satisfy the slot. The best Stock Join explains `inStock`.
     """
     return {
         "index": index,
@@ -875,13 +884,14 @@ def _slot_body(
         "matchMethod": match_method,
         "matchTier": match_tier,
         "pantryItemId": pantry_item_id,
+        "candidateItemIds": list(candidate_item_ids),
         "confidence": confidence,
         # F7's audit, decoded through the store's own encoder: the provenance
         # view needs no second fetch and no second shape, and the keys are the
         # ones `_candidate_record` reads back.
         "candidatesJson": [candidate_payload(candidate) for candidate in candidates],
-        "inStock": pantry_item_id is not None and pantry_item_id in in_stock,
-        "stockJoinState": _join_state_for(join_state, pantry_item_id),
+        "inStock": any(item_id in in_stock for item_id in candidate_item_ids),
+        "stockJoinState": _join_state_for(join_state, candidate_item_ids),
         "isSeasoning": is_seasoning,
     }
 
@@ -913,6 +923,7 @@ def _seasoning_slot(
         match_method=result.match_method,
         match_tier=result.match_tier,
         pantry_item_id=result.pantry_item_id,
+        candidate_item_ids=result.candidate_ids,
         confidence=result.confidence,
         candidates=result.candidates,
         in_stock=in_stock,

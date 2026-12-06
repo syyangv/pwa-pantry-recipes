@@ -66,6 +66,7 @@ from app.mapping.store import (
     _transaction,
 )
 from app.pantry.catalog import CatalogSnapshot, build_snapshot
+from app.recipes.matcher import ingredient_class
 from app.recipes.reader import RecipeNote, parse_recipe
 from tests.recipes.corpus import CATALOG_SNAPSHOT, committed_catalog, real_notes
 
@@ -474,6 +475,25 @@ def test_f2_property_3_the_conflict_is_recorded_in_candidates_json(
     assert conflict.canonical_name
     assert conflict.pantry_item_id == 83
     assert second.candidates == (conflict,)
+    assert ingredient_class(
+        second.parsed_name, second.pantry_item_id, second.candidates, committed_catalog()
+    ) == ()
+
+
+def test_persisted_audit_reconstructs_admitted_duplicate_ids(
+    seeded: IngredientMappingStore,
+) -> None:
+    catalog = committed_catalog()
+    # Both rows share this normalized basename. No synonym entry supplies the
+    # second id, so this proves the existing audit can carry it without schema changes.
+    note = _synthetic_note("duplicate-basename", ["Organic 1% Milk"])
+    _run(lambda: seeded.ensure_rows([note]))
+    _run(lambda: seeded.resolve_recipe(note.note_path))
+    (row,) = _rows_for(seeded, note.note_path)
+    assert row.pantry_item_id == 90
+    assert ingredient_class(row.parsed_name, row.pantry_item_id, row.candidates, catalog) == (
+        90, 116,
+    )
 
 
 def test_f2_property_4_the_report_counts_the_conflict_and_names_it(

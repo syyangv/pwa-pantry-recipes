@@ -119,6 +119,7 @@ be a second join hiding inside the first.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from typing import Final, Literal, Protocol
 
@@ -321,6 +322,16 @@ class MatchGuards:
 DEFAULT_GUARDS: Final[MatchGuards] = MatchGuards()
 
 
+class AuditedCandidate(Protocol):
+    """The fields shared by a live match and its persisted audit record."""
+
+    @property
+    def pantry_item_id(self) -> int: ...
+
+    @property
+    def rejected_by(self) -> tuple[RejectionReason, ...]: ...
+
+
 @dataclass(frozen=True)
 class MatchCandidate:
     """One catalog row the ladder looked at, and what it decided about it.
@@ -381,15 +392,12 @@ class MatchResult:
     near_misses: tuple[NearMiss, ...] = ()
     in_stock: bool = False
     misfiled_staple: bool = False
+    candidate_ids: tuple[int, ...] = ()
 
     @property
     def resolved(self) -> bool:
         """Whether a Pantry Item was adopted. The chip colour reads this."""
         return self.pantry_item_id is not None
-
-    def candidate_ids(self) -> tuple[int, ...]:
-        """Every id the ladder looked at, ascending. The provenance view's list."""
-        return tuple(sorted(candidate.pantry_item_id for candidate in self.candidates))
 
     def rejected_by(self, pantry_item_id: int) -> tuple[RejectionReason, ...]:
         """Every guard that refused one row, in tier order. Empty when adopted."""
@@ -504,15 +512,23 @@ def resolve_ingredient(
     ) -> MatchResult:
         if row is not None and relation is not None:
             audit.note(row, relation, None)
-        return _result(
-            parsed=parsed,
+        adopted_id = row.id if row is not None else None
+        candidates = audit.snapshot()
+        candidate_ids = ingredient_class(
+            parsed.parsed_name, adopted_id, candidates, catalog, guards=guards
+        )
+        return MatchResult(
+            raw_value=parsed.raw,
+            parsed_name=parsed.parsed_name,
+            parse_method=parsed.parse_method,
             source=source,
-            method=method,
-            tier=tier,
-            pantry_item_id=row.id if row is not None else None,
+            match_method=method,
+            match_tier=tier,
+            pantry_item_id=adopted_id,
             confidence=confidence,
-            audit=audit,
-            in_stock=row is not None and row.id in in_stock,
+            candidates=candidates,
+            candidate_ids=candidate_ids,
+            in_stock=any(item_id in in_stock for item_id in candidate_ids),
             near_misses=near_misses,
             misfiled_staple=misfiled_staple,
         )
@@ -597,7 +613,7 @@ def resolve_ingredient(
     entry = SYNONYM_INDEX.get(fold_name(parsed.parsed_name))
     if entry is not None:
         rows = _family_filter(
-            entry, _synonym_pool(catalog, entry, core, guards), guards, audit
+            entry, _synonym_pool(catalog, entry, guards), guards, audit
         )
         if rows:
             _note_all(rows, "synonym_exact", audit)
@@ -725,10 +741,49 @@ def _contains_pool(
 # --- tier 6 -----------------------------------------------------------------
 
 
+def synonym_class(
+    name: str, catalog: CatalogSnapshot, *, guards: MatchGuards = DEFAULT_GUARDS
+) -> tuple[int, ...]:
+    """Eligible synonym ids, even across multiple allowed Pantry Category families.
+
+    Unlike tier 6, this never picks an identity. A slot that already matched can
+    use stock from any allowed family without relaxing tier 6's choice of row.
+    """
+    entry = SYNONYM_INDEX.get(fold_name(name))
+    if entry is None:
+        return ()
+    return tuple(
+        hit.row.id
+        for hit in _synonym_pool(catalog, entry, guards)
+        if hit.admitted and (not guards.category_family or entry.allows(hit.row.family))
+    )
+
+
+def ingredient_class(
+    parsed_name: str | None,
+    adopted_id: int | None,
+    candidates: Iterable[AuditedCandidate],
+    catalog: CatalogSnapshot,
+    *,
+    guards: MatchGuards = DEFAULT_GUARDS,
+) -> tuple[int, ...]:
+    """Derive the stock-eligible class from the live catalog and existing audit.
+
+    An unresolved slot stays unresolved, even if the audit or lexicon could
+    name eligible rows. This also keeps a materialized F2 conflict unresolved.
+    """
+    if adopted_id is None:
+        return ()
+    ids = {adopted_id}
+    ids.update(candidate.pantry_item_id for candidate in candidates if not candidate.rejected_by)
+    if parsed_name is not None:
+        ids.update(synonym_class(parsed_name, catalog, guards=guards))
+    return tuple(sorted(ids.intersection(catalog.by_id)))
+
+
 def _synonym_pool(
     catalog: CatalogSnapshot,
     entry: SynonymEntry,
-    core: str,
     guards: MatchGuards,
 ) -> tuple[_Hit, ...]:
     """Tier 6's pool: every row any name in the entry reaches, guard-annotated.
@@ -789,7 +844,7 @@ def _family_filter(
     guards: MatchGuards,
     audit: _Audit,
 ) -> tuple[CatalogRow, ...]:
-    """The category-family guard, and the only place it runs.
+    """Tier 6's category-family guard for choosing a single identity.
 
     Two rules, both required, both independently switchable:
 
@@ -1042,36 +1097,6 @@ def _levenshtein_within(left: str, right: str, cap: int) -> int | None:
     return distance if distance <= cap else None
 
 
-def _result(
-    *,
-    parsed: ParsedIngredient,
-    source: IngredientSource,
-    method: MatchMethod,
-    tier: int,
-    pantry_item_id: int | None,
-    confidence: float,
-    audit: _Audit,
-    in_stock: bool,
-    near_misses: tuple[NearMiss, ...] = (),
-    misfiled_staple: bool = False,
-) -> MatchResult:
-    """Assemble the result. One place, so the field set cannot drift per tier."""
-    return MatchResult(
-        raw_value=parsed.raw,
-        parsed_name=parsed.parsed_name,
-        parse_method=parsed.parse_method,
-        source=source,
-        match_method=method,
-        match_tier=tier,
-        pantry_item_id=pantry_item_id,
-        confidence=confidence,
-        candidates=audit.snapshot(),
-        near_misses=near_misses,
-        in_stock=in_stock,
-        misfiled_staple=misfiled_staple,
-    )
-
-
 #: Re-exported so a caller — or the test that proves which files this module
 #: reads — can reach the two source paths without importing the loader module.
 #: Both are resolved through `importlib.resources` against the `app.recipes`
@@ -1079,6 +1104,7 @@ def _result(
 __all__ = [
     "SYNONYMS_SOURCE",
     "STAPLES_SOURCE",
+    "AuditedCandidate",
     "MatchCandidate",
     "MatchGuards",
     "MatchResult",
@@ -1087,5 +1113,7 @@ __all__ = [
     "SYNONYM_INDEX",
     "SYNONYMS",
     "StockSignal",
+    "ingredient_class",
     "resolve_ingredient",
+    "synonym_class",
 ]

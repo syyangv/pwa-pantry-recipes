@@ -452,24 +452,23 @@ SCALLION_ROWS: Final = synthetic_catalog(
 
 
 @pytest.mark.parametrize("source", ["材料", "调料"])
-def test_scallion_in_a_recipe_resolves_to_the_big_headed_scallion_row(source: str) -> None:
-    """#592: `大头葱 1 把` (245) is a scallion, so a recipe's `葱` finds it."""
+def test_scallion_in_a_recipe_adopts_one_row_and_keeps_both_eligible(source: str) -> None:
     result = resolve("葱", SCALLION_ROWS, source=source)
     assert (result.match_method, result.match_tier, result.pantry_item_id) == (
-        "synonym", 6, 245
+        "synonym", 6, 208
     )
+    assert result.candidate_ids == (208, 245)
 
 
-def test_a_stocked_big_headed_scallion_satisfies_scallion() -> None:
+@pytest.mark.parametrize(("held", "expected"), [({208}, True), ({245}, True), ({300}, False)])
+def test_stocked_scallion_satisfies_scallion_without_deciding_identity(
+    held: set[int], expected: bool
+) -> None:
     parsed = parse_ingredient_value("葱")
     stocked = matcher.resolve_ingredient(
-        parsed, corpus_stock(frozenset({245})), SCALLION_ROWS, source="调料"
+        parsed, corpus_stock(frozenset(held)), SCALLION_ROWS, source="调料"
     )
-    assert (stocked.pantry_item_id, stocked.in_stock) == (245, True)
-    bought_and_gone = matcher.resolve_ingredient(
-        parsed, corpus_stock(frozenset()), SCALLION_ROWS, source="调料"
-    )
-    assert (bought_and_gone.pantry_item_id, bought_and_gone.in_stock) == (245, False)
+    assert (stocked.pantry_item_id, stocked.in_stock) == (208, expected)
 
 
 @pytest.mark.parametrize(
@@ -483,9 +482,9 @@ def test_scallion_alias_leaves_every_neighbouring_name_on_its_own_row(
     assert result.match_method != "synonym"
 
 
-@pytest.mark.parametrize("name", ["洋葱 3 个", "青葱 1 把", "葱油饼 冷冻 400 克"])
-def test_scallion_never_reaches_onion_spring_onion_or_scallion_pancake(name: str) -> None:
-    """Without a `大头葱` row, `葱` reaches nothing: it is not a substring rule."""
+@pytest.mark.parametrize("name", ["洋葱 3 个", "葱油饼 冷冻 400 克"])
+def test_scallion_never_reaches_onion_or_scallion_pancake(name: str) -> None:
+    """Without a scallion product, `葱` remains a staple only for Seasonings."""
     catalog = synthetic_catalog([(1, name, "1.1", "[]")])
     assert resolve("葱", catalog, source="材料").pantry_item_id is None
     assert resolve("葱", catalog, source="调料").match_method == "staples"
@@ -508,6 +507,28 @@ def test_scallion_synonym_refuses_a_whole_segment_in_the_wrong_family() -> None:
     assert "category_family" in refused.rejected_by(1)
     unguarded = resolve("葱", snacks, guards=matcher.MatchGuards(category_family=False))
     assert unguarded.pantry_item_id == 1
+
+
+@pytest.mark.parametrize("name", ["鸡蛋", "蛋"])
+def test_egg_reaches_the_plural_product_name_without_reaching_a_flavour(name: str) -> None:
+    catalog = synthetic_catalog([
+        (230, "365 Large Brown Grade Eggs, 12 Count", "1.1d", "[]"),
+        (400, "Eggs Flavoured Crackers", "4", "[]"),
+        (401, "Eggshell Powder", "1.1d", "[]"),
+    ])
+    assert resolve(name, catalog).candidate_ids == (230,)
+    assert matcher.synonym_class("Eggs", catalog) == (230,)
+
+
+@pytest.mark.parametrize("name", ["紫苏叶", "苏子叶"])
+def test_perilla_reaches_the_duplicate_catalog_rows_and_not_a_flavour(name: str) -> None:
+    # Use the catalog spelling (and the real family of both rows).
+    assert resolve(name, CATALOG).candidate_ids == (39, 105)
+    flavours = synthetic_catalog([
+        (400, "韩国紫苏叶味 冷冻点心", "1.2", "[]"),
+        (401, "韩国紫苏叶 薯片", "4", "[]"),
+    ])
+    assert matcher.synonym_class(name, flavours) == ()
 
 
 def test_matcha_powder_matches_pure_matcha_not_a_latte_mix() -> None:
@@ -535,7 +556,8 @@ def test_tier_6_needs_a_single_food_class() -> None:
     only reason the entry can resolve at all.
     """
     result = resolve("西兰花", CATALOG)
-    assert result.candidate_ids() == (14, 118, 154)
+    assert tuple(c.pantry_item_id for c in result.candidates) == (14, 118, 154)
+    assert result.candidate_ids == (14, 118)
     assert result.candidate(154).rejected_by == ("category_family",)  # type: ignore[union-attr]
     assert result.candidate(14).rejected_by == ()  # type: ignore[union-attr]
     assert result.pantry_item_id == 14
@@ -555,11 +577,30 @@ def test_tier_6_rejects_a_mixed_family_set_when_the_allowlist_permits_both() -> 
     widened = matcher.SynonymEntry(
         canonical=entry.canonical, match=entry.match, families=("1.1", "1.2")
     )
-    pool = matcher._synonym_pool(CATALOG, widened, "西兰花", DEFAULT_GUARDS)
+    pool = matcher._synonym_pool(CATALOG, widened, DEFAULT_GUARDS)
     assert sorted(hit.row.id for hit in pool) == [14, 118, 154]
     audit = matcher._Audit()
     assert matcher._family_filter(widened, pool, DEFAULT_GUARDS, audit) == ()
     assert {c.rejected_by for c in audit.snapshot()} == {("mixed_families",)}
+
+
+def test_stock_class_spans_allowed_families_without_relaxing_identity_tiers() -> None:
+    catalog = synthetic_catalog([
+        (56, "Kale Microgreens", "1.1", "[]"),
+        (202, "Organic Chopped Kale", "1.2", "[]"),
+        (228, "Kale Powder", "4", "[]"),
+    ])
+    result = matcher.resolve_ingredient(
+        parse_ingredient_value("Kale"), corpus_stock(frozenset({202})), catalog
+    )
+    assert (result.pantry_item_id, result.match_method, result.in_stock) == (
+        56, "note_basename", True,
+    )
+    # Tier 4 can admit a row outside the synonym allowlist. Option C keeps all
+    # such audit admissions, so test the guarded synonym contribution separately.
+    assert matcher.synonym_class("Kale", catalog) == (56, 202)
+    chinese = resolve("羽衣甘蓝", catalog)
+    assert chinese.pantry_item_id is None and chinese.candidate_ids == ()
 
 
 def test_tier_6_never_merges_lemon_into_lime() -> None:
@@ -1010,8 +1051,9 @@ def test_in_stock_is_reported_and_never_decides_which_row_matched() -> None:
     empty = matcher.resolve_ingredient(parsed, corpus_stock(frozenset()), catalog)
     neither = matcher.resolve_ingredient(parsed, None, catalog)
     assert held.pantry_item_id == empty.pantry_item_id == neither.pantry_item_id == 1
-    assert held.in_stock is empty.in_stock is neither.in_stock is False
-    assert held.candidate_ids() == (1, 2)
+    assert held.in_stock is True
+    assert empty.in_stock is neither.in_stock is False
+    assert held.candidate_ids == empty.candidate_ids == neither.candidate_ids == (1, 2)
 
 
 def test_both_candidates_of_a_duplicate_row_surface_in_the_audit() -> None:
@@ -1031,7 +1073,7 @@ def test_both_candidates_of_a_duplicate_row_surface_in_the_audit() -> None:
     )
     result = resolve("Organic Baby Kale 5 oz", catalog)
     assert result.pantry_item_id == 1
-    assert result.candidate_ids() == (1, 2)
+    assert tuple(c.pantry_item_id for c in result.candidates) == (1, 2)
     assert result.candidate(2).rejected_by == ()  # type: ignore[union-attr]
     assert result.candidate(1).rejected_by == ()  # type: ignore[union-attr]
 

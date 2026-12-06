@@ -1,5 +1,5 @@
-/* The 食材 tab's index: group every Ingredient slot and every Pantry.md line by
- * the Pantry Item they landed on.
+/* The 食材 tab's index: group Ingredient slots by the Pantry Items that can
+ * satisfy them, and Pantry.md lines by the Pantry Items they join.
  *
  * **PURE, AND IN `logic/` FOR THE REASON `sort.js` AND `chip-class.js` ARE.**
  * No DOM, no fetch, no storage, no clock. The grouping is the part with a
@@ -39,13 +39,12 @@
  * files, and picking one would be the confident-wrong-answer class `AGENTS.md` #3
  * rules out.
  *
- * **IN STOCK IS THE SERVER'S FACT, TAKEN FROM EITHER PUBLICATION OF IT.** A
+ * **PER-ITEM STOCK COMES ONLY FROM THE STOCK JOIN LINES.** A
  * Stock Join hit's `pantryItemIds` are all in `in_stock_ids` (that is what
- * `app/pantry/stock.py`'s `StockJoinHit` documents), and a slot's `inStock` is
- * the same set tested per slot. The two are unioned rather than one preferred,
- * and a line whose `stockJoinState` is `unresolved` never sets the flag even if
- * it carries ids — that combination is contradictory, and resolving it towards
- * "in stock" is the direction that makes a wrong answer look right.
+ * `app/pantry/stock.py`'s `StockJoinHit` documents). A slot's `inStock` instead
+ * means ANY candidate is held: it cannot mark each sibling item in stock.
+ * A line whose `stockJoinState` is `unresolved` never sets the flag even if it
+ * carries ids.
  *
  * **ONE PANTRY.MD LINE IS ONE ROW, EVEN WHEN THE JOIN HOLDS TWO CATALOG IDS.**
  * `app/pantry/stock.py` deliberately keeps BOTH catalog rows when two share a
@@ -97,6 +96,13 @@ function slotName(slot) {
   return raw === null || raw === undefined || raw === '' ? '' : String(raw);
 }
 
+function slotCandidateIds(slot) {
+  const ids = slot && slot.candidateItemIds;
+  if (Array.isArray(ids) && ids.length > 0) return ids;
+  const id = slot && slot.pantryItemId;
+  return id === null || id === undefined ? [] : [id];
+}
+
 function byCodePoint(a, b) {
   if (a < b) return -1;
   if (a > b) return 1;
@@ -136,6 +142,7 @@ function slotRef(recipe, slot) {
     index: slot.index,
     isSeasoning: Boolean(slot.isSeasoning),
     matchMethod: slot.matchMethod,
+    // This is stock for the whole slot, not for the Pantry Item holding this ref.
     inStock: Boolean(slot.inStock),
   };
 }
@@ -195,6 +202,8 @@ function mergeCoClaimedItems(byId, lines) {
         seasoningOnly = seasoningOnly === null ? member.seasoningOnly : seasoningOnly && member.seasoningOnly;
       }
     }
+    // One slot may contribute the same reference through several co-claimed ids.
+    for (const entry of byRecipe.values()) entry.slots = [...new Set(entry.slots)];
     return {
       id: root,
       ids: sorted.map((member) => member.id),
@@ -234,27 +243,26 @@ export function buildIngredientIndex(payload) {
   for (const recipe of recipes) {
     const slots = Array.isArray(recipe && recipe.ingredients) ? recipe.ingredients : [];
     for (const slot of slots) {
-      const id = slot && slot.pantryItemId;
-      if (id === null || id === undefined) continue;
+      const ids = slotCandidateIds(slot);
+      if (!ids.length) continue;
       slotCount += 1;
-      const item = touch(byId, id);
-      if (slot.inStock) {
-        item.state = IN_STOCK;
-        }
       const name = slotName(slot);
-      if (name && !item.recipeNames.includes(name)) item.recipeNames.push(name);
-      const isSeasoning = Boolean(slot.isSeasoning);
-      item.seasoningOnly =
-        item.seasoningOnly === null ? isSeasoning : item.seasoningOnly && isSeasoning;
-      // Insertion order, so the recipes on a row follow the response's own recipe
-      // order: deterministic for a given payload, with no sort of its own that
-      // could disagree with the list tab about the same recipe.
-      let entry = item.byRecipe.get(recipe.noteName);
-      if (!entry) {
-        entry = { noteName: recipe.noteName, found: recipe.found, total: recipe.total, slots: [] };
-        item.byRecipe.set(recipe.noteName, entry);
+      const ref = slotRef(recipe, slot);
+      for (const id of ids) {
+        const item = touch(byId, id);
+        if (name && !item.recipeNames.includes(name)) item.recipeNames.push(name);
+        item.seasoningOnly =
+          item.seasoningOnly === null ? ref.isSeasoning : item.seasoningOnly && ref.isSeasoning;
+        // Insertion order, so the recipes on a row follow the response's own recipe
+        // order: deterministic for a given payload, with no sort of its own that
+        // could disagree with the list tab about the same recipe.
+        let entry = item.byRecipe.get(recipe.noteName);
+        if (!entry) {
+          entry = { noteName: recipe.noteName, found: recipe.found, total: recipe.total, slots: [] };
+          item.byRecipe.set(recipe.noteName, entry);
+        }
+        entry.slots.push(ref);
       }
-      entry.slots.push(slotRef(recipe, slot));
     }
   }
 

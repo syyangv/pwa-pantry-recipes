@@ -332,6 +332,7 @@ def test_every_material_and_seasoning_slot_is_frozen_with_its_whole_answer(
         "matchMethod",
         "matchTier",
         "pantryItemId",
+        "candidateItemIds",
         "confidence",
         "candidates",
     }
@@ -497,7 +498,8 @@ def test_kale_picks_the_microgreens_and_that_worse_answer_is_frozen_on_purpose(
     # looked at it, which is what "pre-empted" means here.
     result = resolve_ingredient(parse_ingredient_value("Kale"), None, catalog)
     assert result.pantry_item_id == 56
-    assert result.candidate_ids() == (56,)
+    assert tuple(c.pantry_item_id for c in result.candidates) == (56,)
+    assert result.candidate_ids == (10, 36, 56)
 
 
 def test_clam_matches_raw_meat_but_not_the_prepared_kit(committed: dict[str, Any]) -> None:
@@ -668,7 +670,7 @@ def test_five_of_sixteen_notes_have_every_material_resolved(committed: dict[str,
         assert recipe["materialsFound"] == sum(
             1
             for slot in recipe["materials"]
-            if slot["pantryItemId"] is not None and slot["pantryItemId"] in OPEN_STOCK_IDS
+            if not OPEN_STOCK_IDS.isdisjoint(slot["candidateItemIds"])
         )
         assert recipe["allMaterialsResolved"] == all(
             slot["pantryItemId"] is not None for slot in recipe["materials"]
@@ -896,12 +898,10 @@ def test_perturbing_the_catalog_makes_this_fixture_wrong(
         assert moved[0]["pantryItemId"] == 900
         assert moved[0]["matchMethod"] == "exact_name"
         assert moved[0]["matchTier"] == 2
-    # The headline count **does** move, and that is the point of the stock rule:
-    # re-pointing `空心菜` at a Pantry Item with no open line takes it out of the
-    # numerator, so the same perturbation that was previously invisible to the
-    # headline is now visible in it. The identity figure is unmoved, which is why
-    # the fixture records the tier and the id as well.
-    assert perturbed["recipes"]["拌空心菜"]["materialsFound"] == 0
+        assert moved[0]["candidateItemIds"] == [83, 900]
+    # The adopted row changed, not the stock: the original synonym is still
+    # eligible, so the headline must not regress just because id 900 won tier 2.
+    assert perturbed["recipes"]["拌空心菜"]["materialsFound"] == 1
     assert perturbed["recipes"]["拌空心菜"]["allMaterialsResolved"] is True
     assert perturbed["summary"]["materialResolvedSlots"] == (
         measured["summary"]["materialResolvedSlots"]
@@ -943,6 +943,7 @@ def test_a_hand_fix_moves_the_recorded_answer(
     assert slot["matchTier"] == 0
     assert slot["confidence"] == 1.0
     assert slot["candidates"] == [], "a hand fix carries no audit trail of its own"
+    assert slot["candidateItemIds"] == [10], "a hand fix does not use the synonym class"
     assert perturbed != measured
     # The frozen answer is the ladder's, and it survives the re-resolve: F6 skips
     # the row rather than putting `Kale → 56` back.
@@ -1092,8 +1093,7 @@ def test_every_recipe_headline_is_its_own_counts_in_one_of_the_four_forms(
         assert recipe["missingMaterials"] == [
             str(slot["parsedName"] or slot["rawValue"])
             for slot in recipe["materials"]
-            if slot["pantryItemId"] is None
-            or slot["pantryItemId"] not in OPEN_STOCK_IDS
+            if OPEN_STOCK_IDS.isdisjoint(slot["candidateItemIds"])
         ], name
 
 

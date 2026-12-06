@@ -136,7 +136,7 @@ LIST_RECIPE_KEYS: frozenset[str] = frozenset(
     }
 )
 
-#: F7's unconditional provenance, per slot. Twelve keys, none optional, and
+#: F7's unconditional provenance, per slot. None optional, and
 #: `stockJoinState` beside them because F1's own acknowledged weakness has no
 #: other defence than its visibility.
 SLOT_KEYS: frozenset[str] = frozenset(
@@ -148,6 +148,7 @@ SLOT_KEYS: frozenset[str] = frozenset(
         "matchMethod",
         "matchTier",
         "pantryItemId",
+        "candidateItemIds",
         "confidence",
         "candidatesJson",
         "inStock",
@@ -488,6 +489,56 @@ def test_strict_adds_the_seasonings_and_a_staple_satisfied_one_still_counts(
     )
 
 
+def test_nonadopted_stock_satisfies_material_and_strict_seasoning(
+    settings: Settings, vault: Path
+) -> None:
+    seed_catalog(settings.pantry_items_db, (
+        (14, "Cascadian Farm Broccoli Florets", "1.2", "[]", None),
+        (118, "Organic Broccoli Florets", "1.2", "[]", None),
+        (208, "青葱", "1.1", "[]", None),
+        (245, "大头葱", "1.1", "[]", None),
+    ))
+    write_recipe(vault, MAIN_RECIPE, "---\n材料: [西兰花]\n调料: [葱]\n---\n# 步骤\n".encode())
+    write_pantry_note(
+        vault, "# 1 冰箱\n- [ ] Organic Broccoli Florets\n- [ ] 大头葱\n".encode()
+    )
+    with client_for(settings) as client:
+        default = client.get("/api/recipes").json()["recipes"][0]
+        strict = client.get("/api/recipes", params={"strict": 1}).json()["recipes"][0]
+        detail = client.get(f"/api/recipes/{MAIN_RECIPE}").json()["recipe"]
+        ingredients = strict["ingredients"]
+        assert detail["ingredients"] == default["ingredients"] == ingredients
+        assert (default["found"], default["total"]) == (1, 1)
+        assert (strict["found"], strict["total"]) == (2, 2)
+        for slot, adopted, eligible in zip(ingredients, (14, 208), ([14, 118], [208, 245]),
+                                            strict=True):
+            assert slot["pantryItemId"] == adopted
+            assert slot["candidateItemIds"] == eligible
+            assert slot["inStock"] is True
+            assert slot["stockJoinState"] == "joined"
+
+        response = client.put(
+            f"/api/recipes/{MAIN_RECIPE}/ingredients/0/mapping",
+            json={"pantryItemId": 14},
+            headers=_mutation(client),
+        )
+        assert response.status_code == 200
+        manual = _by_value(client.get("/api/recipes").json()["recipes"][0], "西兰花")
+        assert manual["candidateItemIds"] == [14]
+        assert manual["inStock"] is False
+        assert manual["stockJoinState"] == "unresolved"
+
+
+def test_slot_join_state_prefers_joined_to_override_across_candidates() -> None:
+    from app.api.recipes import _join_state_for
+
+    states = {14: "override", 118: "joined"}
+    assert _join_state_for(states, (14, 118)) == "joined"
+    assert _join_state_for(states, (118, 14)) == "joined"
+    assert _join_state_for(states, (14, 154)) == "override"
+    assert _join_state_for(states, ()) == "unresolved"
+
+
 def test_a_seasoning_slot_is_resolved_and_never_materialized(
     settings: Settings, vault: Path, stock: Path
 ) -> None:
@@ -515,6 +566,7 @@ def test_a_seasoning_slot_is_resolved_and_never_materialized(
     assert [s["matchMethod"] for s in seasonings] == ["staples", "staples"]
     assert [s["matchTier"] for s in seasonings] == [7, 7]
     assert all(s["pantryItemId"] is None for s in seasonings)
+    assert all(s["candidateItemIds"] == [] for s in seasonings)
     assert all(s["parseMethod"] == "bare" for s in seasonings)
     # Four Material rows materialized; one of them unresolved. Had a `调料` row
     # been written, this would be 2 and the schema's `材料`-index claim would be
@@ -1539,6 +1591,8 @@ def test_resolve_reports_the_five_numbers_and_the_duplicate_slot_conflict(
         recipes = {r["noteName"]: r for r in client.get("/api/recipes").json()["recipes"]}
         assert _slot(recipes[DUPLICATE_RECIPE], 0)["pantryItemId"] == 1
         assert _slot(recipes[DUPLICATE_RECIPE], 1)["pantryItemId"] is None
+        assert _slot(recipes[DUPLICATE_RECIPE], 1)["candidateItemIds"] == []
+        assert _slot(recipes[DUPLICATE_RECIPE], 1)["inStock"] is False
         assert _slot(recipes[DUPLICATE_RECIPE], 1)["matchMethod"] == "unresolved"
         assert _slot(recipes[DUPLICATE_RECIPE], 1)["matchTier"] == 0
         assert _slot(recipes[DUPLICATE_RECIPE], 1)["candidatesJson"][0]["reason"] == (

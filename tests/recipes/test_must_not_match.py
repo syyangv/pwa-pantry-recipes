@@ -178,7 +178,7 @@ def test_a_refused_row_is_still_reported_so_the_user_can_reject_it(
     assert candidate.canonical_name
     assert candidate.family
     assert candidate.relation
-    assert row_id in result.candidate_ids()
+    assert result.candidate(row_id) is not None
     assert result.rejected_by(row_id) == candidate.rejected_by
     # `开心果` is not a value the real recipes write (`开心果酱` is), so its
     # near-miss list is the only repair surface and must carry the rows.

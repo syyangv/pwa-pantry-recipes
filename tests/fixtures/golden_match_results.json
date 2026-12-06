@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05",
+  "generatedAt": "2026-12-06",
   "generatedFrom": {
     "candidateRows": 176,
     "catalogRows": 178,
@@ -14,6 +14,10 @@
       "headlineStrict": "5/10 ingredients found — missing: 西兰花, 鸡蛋, 包菜, 米饭   (严格模式（含调料）: 青柠)",
       "materials": [
         {
+          "candidateItemIds": [
+            14,
+            118
+          ],
           "candidates": [
             {
               "canonicalName": "Cascadian Farm Broccoli Florets Organic, 10 Oz",
@@ -55,6 +59,7 @@
           "rawValue": "🥦"
         },
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "爆浆咸蛋黄肉松流沙可頌 140 克",
@@ -126,6 +131,7 @@
           "rawValue": "🥚"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 2,
@@ -137,6 +143,7 @@
           "rawValue": "包菜"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 3,
@@ -162,6 +169,7 @@
       "notePath": "fake/Easy Fragrant Fried Rice.md",
       "seasonings": [
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "柴米 蒜香蒸茄子 300 克",
@@ -197,6 +205,7 @@
           "rawValue": "🧄"
         },
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "小巷口 老上海蟹壳黄 葱香馅 冷冻 360 克",
@@ -220,6 +229,7 @@
           "rawValue": "葱"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 2,
@@ -231,6 +241,7 @@
           "rawValue": "🫚"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 3,
@@ -242,6 +253,7 @@
           "rawValue": "🌶️/小米椒"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 4,
@@ -253,6 +265,7 @@
           "rawValue": "鱼露"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 5,
@@ -274,6 +287,7 @@
       "headlineStrict": "0/6 ingredients found — missing: Mortadella, 开心果酱, Stracciatella, 香料, Arugula, focaccia",
       "materials": [
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 0,
@@ -285,6 +299,7 @@
           "rawValue": "Mortadella"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 1,
@@ -296,6 +311,7 @@
           "rawValue": "开心果酱"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 2,
@@ -307,6 +323,7 @@
           "rawValue": "🧀/Stracciatella"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 3,
@@ -318,6 +335,7 @@
           "rawValue": "香料/Basil"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 4,
@@ -329,6 +347,7 @@
           "rawValue": "Arugula"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 5,
@@ -363,6 +382,7 @@
       "headlineStrict": "6/8 ingredients found — missing: 黑木耳   (严格模式（含调料）: 芝麻)",
       "materials": [
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 0,
@@ -385,6 +405,7 @@
       "notePath": "fake/凉拌黑木耳.md",
       "seasonings": [
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 0,
@@ -396,6 +417,7 @@
           "rawValue": "🌶️/小米椒"
         },
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "柴米 蒜香蒸茄子 300 克",
@@ -431,6 +453,7 @@
           "rawValue": "🧄"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 2,
@@ -442,6 +465,7 @@
           "rawValue": "醋"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 3,
@@ -453,6 +477,7 @@
           "rawValue": "生抽"
         },
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "臻品德 芝麻酱烧饼 10只入 1.54 磅",
@@ -512,6 +537,7 @@
           "rawValue": "芝麻"
         },
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "臻品德 芝麻酱烧饼 10只入 1.54 磅",
@@ -571,6 +597,7 @@
           "rawValue": "芝麻油"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 6,
@@ -592,6 +619,11 @@
       "headlineStrict": "0/3 ingredients found — missing: Kale, 香菇, 娃娃菜",
       "materials": [
         {
+          "candidateItemIds": [
+            10,
+            36,
+            56
+          ],
           "candidates": [
             {
               "canonicalName": "AeroFarms Kale Microgreens, 2 OZ",
@@ -613,6 +645,7 @@
           "rawValue": "Kale"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 1,
@@ -624,6 +657,7 @@
           "rawValue": "香菇"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 2,
@@ -655,6 +689,9 @@
       "headlineStrict": "5/6 ingredients found   (严格模式（含调料）: 芝麻)",
       "materials": [
         {
+          "candidateItemIds": [
+            83
+          ],
           "candidates": [
             {
               "canonicalName": "空心菜嫩苗 0.95-1.05 磅",
@@ -685,6 +722,7 @@
       "notePath": "fake/拌空心菜.md",
       "seasonings": [
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "臻品德 芝麻酱烧饼 10只入 1.54 磅",
@@ -744,6 +782,7 @@
           "rawValue": "芝麻"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 1,
@@ -755,6 +794,7 @@
           "rawValue": "生抽"
         },
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "柴米 蒜香蒸茄子 300 克",
@@ -790,6 +830,7 @@
           "rawValue": "🧄"
         },
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "臻品德 芝麻酱烧饼 10只入 1.54 磅",
@@ -849,6 +890,7 @@
           "rawValue": "芝麻油"
         },
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "小巷口 老上海蟹壳黄 葱香馅 冷冻 360 克",
@@ -882,6 +924,9 @@
       "headlineStrict": "2/3 ingredients found — missing: 红苋菜",
       "materials": [
         {
+          "candidateItemIds": [
+            139
+          ],
           "candidates": [
             {
               "canonicalName": "红苋菜苗 0.95-1.05 磅",
@@ -912,6 +957,7 @@
       "notePath": "fake/炒红苋菜.md",
       "seasonings": [
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "柴米 蒜香蒸茄子 300 克",
@@ -947,6 +993,7 @@
           "rawValue": "🧄"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 1,
@@ -968,6 +1015,7 @@
       "headlineStrict": "0/1 ingredients found — missing: 土豆",
       "materials": [
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "好丽友 呀!土豆 薯条 里脊牛排味 70 克",
@@ -1010,6 +1058,7 @@
       "headlineStrict": "2/3 ingredients found — missing: Shishito",
       "materials": [
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 0,
@@ -1030,6 +1079,7 @@
       "notePath": "fake/烤小辣椒.md",
       "seasonings": [
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 0,
@@ -1041,6 +1091,7 @@
           "rawValue": "生抽"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 1,
@@ -1062,6 +1113,7 @@
       "headlineStrict": "0/1 ingredients found — missing: 红薯",
       "materials": [
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 0,
@@ -1091,6 +1143,9 @@
       "headlineStrict": "2/3 ingredients found   (严格模式（含调料）: 青柠)",
       "materials": [
         {
+          "candidateItemIds": [
+            22
+          ],
           "candidates": [
             {
               "canonicalName": "Frozen Mackerel Boneless Protion-cut 5P 10.58 盎司",
@@ -1121,6 +1176,7 @@
       "notePath": "fake/烤鲭鱼.md",
       "seasonings": [
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 0,
@@ -1132,6 +1188,7 @@
           "rawValue": "🍋‍🟩"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 1,
@@ -1153,6 +1210,9 @@
       "headlineStrict": "2/2 ingredients found",
       "materials": [
         {
+          "candidateItemIds": [
+            166
+          ],
           "candidates": [
             {
               "canonicalName": "Chicken Wings",
@@ -1181,6 +1241,7 @@
       "notePath": "fake/烤鸡翅.md",
       "seasonings": [
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 0,
@@ -1202,6 +1263,9 @@
       "headlineStrict": "1/2 ingredients found — missing: 茼蒿",
       "materials": [
         {
+          "candidateItemIds": [
+            83
+          ],
           "candidates": [
             {
               "canonicalName": "空心菜嫩苗 0.95-1.05 磅",
@@ -1223,6 +1287,9 @@
           "rawValue": "空心菜"
         },
         {
+          "candidateItemIds": [
+            70
+          ],
           "candidates": [
             {
               "canonicalName": "新鲜小叶茼蒿 1 磅",
@@ -1262,6 +1329,7 @@
       "headlineStrict": "2/4 ingredients found — missing: 鸡蛋, 番茄",
       "materials": [
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "爆浆咸蛋黄肉松流沙可頌 140 克",
@@ -1333,6 +1401,7 @@
           "rawValue": "🥚"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 1,
@@ -1354,6 +1423,7 @@
       "notePath": "fake/番茄炒蛋.md",
       "seasonings": [
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "小巷口 老上海蟹壳黄 葱香馅 冷冻 360 克",
@@ -1377,6 +1447,7 @@
           "rawValue": "葱"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 1,
@@ -1398,6 +1469,7 @@
       "headlineStrict": "5/6 ingredients found — missing: 带皮鸡腿",
       "materials": [
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 0,
@@ -1418,6 +1490,7 @@
       "notePath": "fake/盐焗鸡.md",
       "seasonings": [
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 0,
@@ -1429,6 +1502,7 @@
           "rawValue": "窑鸡粉"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 1,
@@ -1440,6 +1514,7 @@
           "rawValue": "生抽"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 2,
@@ -1451,6 +1526,7 @@
           "rawValue": "🫚"
         },
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "小巷口 老上海蟹壳黄 葱香馅 冷冻 360 克",
@@ -1474,6 +1550,7 @@
           "rawValue": "葱"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 4,
@@ -1495,6 +1572,9 @@
       "headlineStrict": "6/10 ingredients found — missing: Clam, 香菇, Shishito   (严格模式（含调料）: 芝麻)",
       "materials": [
         {
+          "candidateItemIds": [
+            143
+          ],
           "candidates": [
             {
               "canonicalName": "YABA 花蛤肉 冷冻 12 盎司",
@@ -1527,6 +1607,7 @@
           "rawValue": "Clam"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 1,
@@ -1538,6 +1619,7 @@
           "rawValue": "🍄/香菇"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 2,
@@ -1549,6 +1631,9 @@
           "rawValue": "🌶️/Shishito"
         },
         {
+          "candidateItemIds": [
+            83
+          ],
           "candidates": [
             {
               "canonicalName": "空心菜嫩苗 0.95-1.05 磅",
@@ -1583,6 +1668,7 @@
       "notePath": "fake/花蛤拌饭.md",
       "seasonings": [
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "小巷口 老上海蟹壳黄 葱香馅 冷冻 360 克",
@@ -1606,6 +1692,7 @@
           "rawValue": "葱"
         },
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "臻品德 芝麻酱烧饼 10只入 1.54 磅",
@@ -1665,6 +1752,7 @@
           "rawValue": "芝麻"
         },
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "臻品德 芝麻酱烧饼 10只入 1.54 磅",
@@ -1724,6 +1812,7 @@
           "rawValue": "芝麻油"
         },
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "柴米 蒜香蒸茄子 300 克",
@@ -1759,6 +1848,7 @@
           "rawValue": "🧄"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 4,
@@ -1770,6 +1860,7 @@
           "rawValue": "调味酱油/蒸鱼豉油"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 5,
@@ -1791,6 +1882,7 @@
       "headlineStrict": "1/3 ingredients found — missing: 鸡蛋, 香菇",
       "materials": [
         {
+          "candidateItemIds": [],
           "candidates": [
             {
               "canonicalName": "爆浆咸蛋黄肉松流沙可頌 140 克",
@@ -1862,6 +1954,7 @@
           "rawValue": "🥚"
         },
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.0,
           "index": 1,
@@ -1883,6 +1976,7 @@
       "notePath": "fake/茶碗蒸.md",
       "seasonings": [
         {
+          "candidateItemIds": [],
           "candidates": [],
           "confidence": 0.6,
           "index": 0,

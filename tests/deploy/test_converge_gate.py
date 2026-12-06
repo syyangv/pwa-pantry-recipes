@@ -1105,15 +1105,16 @@ def test_a_new_frontend_against_an_old_schema_fails_condition_four(world: World)
     assert code == 1
 
 
-def test_a_missing_nested_key_fails_condition_four(world: World) -> None:
+@pytest.mark.parametrize("key", ["stockJoinState", "candidateItemIds"])
+def test_a_missing_nested_key_fails_condition_four(world: World, key: str) -> None:
     payload = world._spec_payload("/api/recipes")
     body = json.loads(payload.body)
-    del body["recipes"][0]["ingredients"][0]["stockJoinState"]
+    del body["recipes"][0]["ingredients"][0][key]
     world.responses[f"{LOCAL}/api/recipes"] = world._json(body)
     results, _ = run(world)
     result = by_id(results, "4 release-smoke")
     assert result.status == gate.FAIL
-    assert "recipes[0].ingredients[0] has no key 'stockJoinState'" in result.detail
+    assert f"recipes[0].ingredients[0] has no key {key!r}" in result.detail
 
 
 def test_a_missing_top_level_key_on_the_deployed_origin_only_fails(world: World) -> None:

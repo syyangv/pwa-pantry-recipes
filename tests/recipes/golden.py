@@ -72,6 +72,7 @@ from app.recipes.matcher import (
     UNRESOLVED_TIER,
     MatchCandidate,
     MatchResult,
+    ingredient_class,
     resolve_ingredient,
 )
 from app.recipes.reader import IngredientEntry, RecipeNote
@@ -225,7 +226,7 @@ def is_missing(slot: dict[str, Any], *, is_seasoning: bool, strict: bool) -> boo
     if slot["matchMethod"] in {"manual", "staples"}:
         return False
     if slot["pantryItemId"] is not None:
-        return slot["pantryItemId"] not in OPEN_STOCK_IDS
+        return OPEN_STOCK_IDS.isdisjoint(slot["candidateItemIds"])
     return not (is_seasoning and not strict)
 
 
@@ -238,6 +239,7 @@ def _slot(
     match_method: str,
     match_tier: int,
     pantry_item_id: int | None,
+    candidate_item_ids: tuple[int, ...],
     confidence: float,
     candidates: tuple[dict[str, Any], ...],
 ) -> dict[str, Any]:
@@ -249,6 +251,7 @@ def _slot(
         "matchMethod": match_method,
         "matchTier": match_tier,
         "pantryItemId": pantry_item_id,
+        "candidateItemIds": list(candidate_item_ids),
         "confidence": confidence,
         "candidates": list(candidates),
     }
@@ -295,7 +298,7 @@ def matcher_candidate_payload(candidate: MatchCandidate) -> dict[str, Any]:
     }
 
 
-def _mapping_slot(row: IngredientMapping) -> dict[str, Any]:
+def _mapping_slot(row: IngredientMapping, catalog: CatalogSnapshot) -> dict[str, Any]:
     """One `材料` slot, as the **store** holds it.
 
     Read back out of SQLite through `rows_for()`, so `candidates_json` has been
@@ -303,6 +306,11 @@ def _mapping_slot(row: IngredientMapping) -> dict[str, Any]:
     fixes, so a row two guards refused carries both — an audit trail recording
     only the first would understate what is holding a row back.
     """
+    item_id = row.pantry_item_id
+    candidate_item_ids = (
+        (item_id,) if row.is_manual and item_id is not None
+        else ingredient_class(row.parsed_name, item_id, row.candidates, catalog)
+    )
     return _slot(
         index=row.ingredient_index,
         raw=row.raw_value,
@@ -311,6 +319,7 @@ def _mapping_slot(row: IngredientMapping) -> dict[str, Any]:
         match_method=row.match_method,
         match_tier=row.match_tier,
         pantry_item_id=row.pantry_item_id,
+        candidate_item_ids=candidate_item_ids,
         confidence=row.confidence,
         candidates=tuple(candidate_payload(candidate) for candidate in row.candidates),
     )
@@ -331,6 +340,7 @@ def _seasoning_slot(entry: IngredientEntry, result: MatchResult) -> dict[str, An
         match_method=result.match_method,
         match_tier=result.match_tier,
         pantry_item_id=result.pantry_item_id,
+        candidate_item_ids=result.candidate_ids,
         confidence=result.confidence,
         candidates=tuple(
             matcher_candidate_payload(candidate) for candidate in result.candidates
@@ -527,7 +537,7 @@ async def measure(
     recipes: dict[str, dict[str, Any]] = {}
     for note in the_notes:
         rows = await store.rows_for(note.note_path)
-        materials = [_mapping_slot(row) for row in rows]
+        materials = [_mapping_slot(row, the_catalog) for row in rows]
         seasonings = [
             _seasoning_slot(
                 entry,
@@ -600,7 +610,7 @@ def headline_requests(payload: dict[str, Any]) -> dict[str, Any]:
                         "parsedName": slot["parsedName"],
                         "matchMethod": slot["matchMethod"],
                         "pantryItemId": slot["pantryItemId"],
-                        "inStock": slot["pantryItemId"] in OPEN_STOCK_IDS,
+                        "inStock": not OPEN_STOCK_IDS.isdisjoint(slot["candidateItemIds"]),
                     }
                     for slot in recipe[group]
                 ]

@@ -30,7 +30,7 @@
   ],
   "endpoints": [
     {
-      "$release": "v0.6.0 — the D4 honest match display, F1's Stock Join, and F7's unconditional provenance (issues #1-#22)",
+      "$release": "v0.7.17 — ingredient slots publish candidateItemIds for multi-candidate stock matching (#593)",
       "path": "/api/recipes",
       "top_level_keys": [
         "catalogRevision",
@@ -47,6 +47,7 @@
       "array_item_nested_keys": {
         "recipes": {
           "ingredients": [
+            "candidateItemIds",
             "candidatesJson",
             "confidence",
             "inStock",
