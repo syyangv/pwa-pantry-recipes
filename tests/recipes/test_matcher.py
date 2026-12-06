@@ -421,6 +421,23 @@ def test_tier_6_resolves_through_a_curated_synonym_with_one_family() -> None:
     assert result.confidence == 0.7
 
 
+@pytest.mark.parametrize("raw", ["羊肚菌", "Morel", "Morels"])
+def test_morel_names_resolve_to_dried_morels_with_or_without_stock(raw: str) -> None:
+    row = CATALOG.by_id[58]
+    assert (row.canonical_name, row.category, row.family) == (
+        "Mushroom Dried Morel Mushrooms", "2", "2",
+    )
+    parsed = parse_ingredient_value(raw)
+    empty = matcher.resolve_ingredient(parsed, corpus_stock(frozenset()), CATALOG)
+    stocked = matcher.resolve_ingredient(parsed, corpus_stock(frozenset({58})), CATALOG)
+    assert empty.pantry_item_id == stocked.pantry_item_id == 58
+    assert empty.candidate_ids == stocked.candidate_ids == (58,)
+    assert not empty.in_stock
+    assert stocked.in_stock
+    if raw == "羊肚菌":
+        assert stocked.match_method == "synonym"
+
+
 @pytest.mark.parametrize("raw", ["clam", "clams", "CLAMS", "蛤蜊肉"])
 def test_clam_synonyms_reach_the_frozen_clam_meat_row(raw: str) -> None:
     result = resolve(raw, CATALOG)

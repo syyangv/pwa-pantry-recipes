@@ -212,13 +212,12 @@ TIER_CONFIDENCE: Final[dict[int, float]] = {
 }
 
 #: Entries whose tier-5 `contains` hits must also pass the entry's family
-#: allowlist. `米饭` is the one entry that needs it: its only catalog hit is
-#: `Tuk Tuk Go … Mango Sticky Rice` (#196), a family-`2` protein powder whose
-#: name carries `Rice` as a whole segment, so the segment rule alone admitted it.
+#: allowlist. `米饭` could otherwise match a protein powder containing the
+#: segment `Rice`, and `Mushroom` could match the shelf-stable dried morels.
 #: Kept as an explicit set rather than applied to every entry, because the
 #: family guard's contract is the synonym tier and a broad tier-5 filter would
 #: make the segment guard's own negative control disappear.
-TIER5_CLASS_CHECKED: Final[frozenset[str]] = frozenset({"米饭"})
+TIER5_CLASS_CHECKED: Final[frozenset[str]] = frozenset({"米饭", "Mushroom"})
 
 #: §9.8 tier 5 demands a normalized form of at least this many characters. One
 #: character is not a name, and two is the shortest real one — `米` is a
@@ -589,7 +588,12 @@ def resolve_ingredient(
     # --- Tier 4: a bounded prefix of a row's effective basename ----------
     # Separate from tier 5 because tier 5 demands full equality while this
     # accepts a prefix. `空心菜` reaches `空心菜嫩苗` (83) here.
+    entry = SYNONYM_INDEX.get(fold_name(parsed.parsed_name))
+    class_entry = entry if guards.category_family else None
     prefix_pool = _prefix_pool(catalog, core, guards)
+    # The literal English `Mushroom` also prefixes the dried morel's basename.
+    if class_entry is not None and class_entry.canonical == "Mushroom":
+        prefix_pool = _class_only(prefix_pool, class_entry, audit)
     winner = _first_admitted(prefix_pool, audit)
     if winner is not None:
         return finish(
@@ -619,12 +623,8 @@ def resolve_ingredient(
     # deleting it, because the tier would decline to run at all.
     if core:
         token_pool = _contains_pool(catalog, core, guards)
-        entry = SYNONYM_INDEX.get(fold_name(parsed.parsed_name))
-        if entry is not None and entry.canonical in TIER5_CLASS_CHECKED and guards.category_family:
-            # A name whose only `contains` hit is a prepared product the
-            # lexicon's own allowlist refuses. Kept to the one entry that
-            # measured this false positive; see `TIER5_CLASS_CHECKED`.
-            token_pool = _class_only(token_pool, entry, audit)
+        if class_entry is not None and class_entry.canonical in TIER5_CLASS_CHECKED:
+            token_pool = _class_only(token_pool, class_entry, audit)
         winner = _first_admitted(token_pool, audit)
         if winner is not None:
             return finish(
@@ -632,7 +632,6 @@ def resolve_ingredient(
             )
 
     # --- Tier 6: the closed synonym set, with the family guard -----------
-    entry = SYNONYM_INDEX.get(fold_name(parsed.parsed_name))
     if entry is not None:
         rows = _family_filter(
             entry, _synonym_pool(catalog, entry, guards), guards, audit
@@ -763,9 +762,9 @@ def _contains_pool(
 def _class_only(
     pool: tuple[_Hit, ...], entry: SynonymEntry, audit: _Audit
 ) -> tuple[_Hit, ...]:
-    """Tier 5's family guard, for a name the closed lexicon already knows.
+    """Family guard for early prefix/token hits on selected synonym names.
 
-    Same two rules as `_family_filter`, but on the `contains` pool and without
+    Same two rules as `_family_filter`, but on a prefix or token pool and without
     the single-class vote: a row outside the entry's `families` is refused with
     `category_family`, a row the segment rule refused keeps `segment_boundary`,
     and only rows that pass both are returned. The single-class rule is a

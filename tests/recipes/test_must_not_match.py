@@ -59,6 +59,40 @@ NO_SEGMENT_GUARD: Final = matcher.MatchGuards(segment_boundary=False)
 NO_FAMILY_GUARD: Final = matcher.MatchGuards(category_family=False)
 NO_GUARDS: Final = matcher.MatchGuards(segment_boundary=False, category_family=False)
 
+DRIED_MOREL: Final = (58, CATALOG.by_id[58].canonical_name, "2", "[]")
+FRESH_MUSHROOM_MEDLEY: Final = (
+    203, "365 by Whole Foods Market, Organic Mushroom Medley, 4 OZ", "1.1", "[]",
+)
+
+
+@pytest.mark.parametrize("name", ["蘑菇", "Mushroom", "🍄"])
+@pytest.mark.parametrize("with_fresh", [False, True])
+def test_generic_mushroom_cannot_use_dried_morel_stock(name: str, with_fresh: bool) -> None:
+    rows = [DRIED_MOREL, FRESH_MUSHROOM_MEDLEY] if with_fresh else [DRIED_MOREL]
+    catalog = synthetic_catalog(rows)
+    parsed = parse_ingredient_value(name)
+    dried_only = matcher.resolve_ingredient(parsed, corpus_stock(frozenset({58})), catalog)
+    assert dried_only.pantry_item_id == (203 if with_fresh else None)
+    assert dried_only.candidate_ids == ((203,) if with_fresh else ())
+    assert dried_only.rejected_by(58) == ("category_family",)
+    assert not dried_only.in_stock
+    if with_fresh:
+        fresh_only = matcher.resolve_ingredient(parsed, corpus_stock(frozenset({203})), catalog)
+        assert fresh_only.pantry_item_id == 203
+        assert fresh_only.in_stock
+
+
+@pytest.mark.parametrize("name", ["香菇", "🍄/香菇", "羊肚菌"])
+def test_species_names_cannot_use_generic_mushroom_medley_stock(name: str) -> None:
+    catalog = synthetic_catalog([DRIED_MOREL, FRESH_MUSHROOM_MEDLEY])
+    result = matcher.resolve_ingredient(
+        parse_ingredient_value(name), corpus_stock(frozenset({203})), catalog
+    )
+    expected = 58 if name == "羊肚菌" else None
+    assert result.pantry_item_id == expected
+    assert result.candidate_ids == ((58,) if expected else ())
+    assert not result.in_stock
+
 #: Every live flavour-collision row, one case each, with the two facts that make
 #: it a collision: the row's real text and its Pantry Category family.
 #:

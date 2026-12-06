@@ -68,14 +68,12 @@ SPEC_STAPLES: Final[tuple[str, ...]] = (
     "鸡精", "黑胡椒", "鱼露", "小米椒", "料酒", "dashi", "面粉", "米", "淀粉",
     "蚝油", "蒸鱼豉油", "韩式辣椒粉", "新奥尔良腌料", "窑鸡粉",
 )
-#: The synonym entries that name a food the 178-row catalog has never held. A
-#: curated lexicon covering foods the user has not bought yet is the point — a
-#: list restricted to what is already in the catalog would not be curated at all —
-#: and pinning the set means a family-code typo cannot silently move an entry
-#: between "reachable" and "not reachable" without failing here.
+#: Synonym entries without an allowed row in the committed catalog. Pinning
+#: the set makes a family-code change that affects reachability visible.
+#: The snapshot predates the fresh Mushroom Medley (#203).
 REVIEWED_UNREACHABLE_ENTRIES: Final[tuple[str, ...]] = (
     "Arugula", "Baby Chinese Cabbage", "Basil", "Black Fungus", "Cabbage",
-    "Chicken Thigh", "focaccia", "Ginger", "Lemon", "Lime", "Potato", "米饭",
+    "Chicken Thigh", "focaccia", "Ginger", "Lemon", "Lime", "Mushroom", "Potato", "米饭",
     "Sesame Oil", "Shiitake", "Shishito", "Stracciatella", "Sweet Potato", "Tomato",
 )
 #: §9.9's `class_suffixes`, verbatim.
@@ -96,13 +94,23 @@ SPEC_LATIN_NAMES: Final[frozenset[str]] = frozenset(
 
 
 REVIEWED_LATIN_NAMES: Final = SPEC_LATIN_NAMES | {
-    "clams", "Eggs", "Matcha Green Tea Powder", "Scallion",
+    "clams", "Eggs", "Matcha Green Tea Powder", "Morel", "Morels", "Scallion",
     # Catalog-driven additions from the 2026-12 lexicon pass: the two Sesame
     # entries are separate foods, the chicken cuts name the catalog's own
     # segments, and the cabbage row is `新鲜大白菜`.
     "Breast", "Chicken Breast", "Fresh Chinese Cabbage", "Sesame Oil",
     "Sesame Seed", "Sesame Seeds", "Thighs",
 }
+
+
+def test_morel_mushroom_and_shiitake_have_separate_synonym_entries() -> None:
+    morel = SYNONYM_INDEX["羊肚菌"]
+    mushroom = SYNONYM_INDEX["蘑菇"]
+    shiitake = SYNONYM_INDEX["香菇"]
+    assert morel is SYNONYM_INDEX["morel"] is SYNONYM_INDEX["morels"]
+    assert (morel.canonical, morel.families) == ("Morel", ("2",))
+    assert (mushroom.canonical, mushroom.families) == ("Mushroom", ("1.1",))
+    assert shiitake.canonical == "Shiitake"
 
 
 def test_perilla_uses_the_catalog_spelling_and_herb_families() -> None:
@@ -659,19 +667,13 @@ def test_every_synonym_entry_names_a_food_class_the_catalog_actually_has() -> No
         for entry in SYNONYMS
         if not reachable.get(entry.canonical, set()) & set(entry.families)
     )
-    # 19 of the 36 entries can reach a row whose Pantry Category family their own
-    # allowlist admits. 17 of the other 18 name foods the user has never bought —
-    # a curated list restricted to what is already in a 178-row catalog would not
-    # be curated at all — and the eighteenth is `Potato`, which reaches a row and
-    # is refused on class: `好丽友 呀!土豆 薯条` (62) is family `4`. `米饭` is the
-    # narrow Rice entry: #196 is family `2` and is refused on class. Pinned as a
-    # reviewed set so a family-code typo, which would silently move an entry
-    # between the two halves, fails here.
+    # A name hit is not enough: the snapshot's chip (#62), protein powder (#196),
+    # and dried morel (#58) are off-class for Potato, 米饭, and Mushroom.
     assert set(dead) == set(REVIEWED_UNREACHABLE_ENTRIES), (
         f"newly unreachable: {sorted(set(dead) - set(REVIEWED_UNREACHABLE_ENTRIES))}; "
         f"newly reachable: {sorted(set(REVIEWED_UNREACHABLE_ENTRIES) - set(dead))}"
     )
-    assert len(reachable) == 19, sorted(reachable)
+    assert len(reachable) == 20, sorted(reachable)
     for canonical, families in reachable.items():
         if canonical in REVIEWED_UNREACHABLE_ENTRIES:
             continue

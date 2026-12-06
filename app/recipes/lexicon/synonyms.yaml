@@ -103,9 +103,13 @@ synonyms:
   - canonical: Shiitake
     match: [香菇, 冬菇, 花菇, "Shiitake Mushroom"]
     families: ["1.1", "1.2", "1.2d"]
+  - canonical: Morel
+    match: [羊肚菌, Morels]
+    families: ["2"]
+  # The generic name is for fresh mushrooms, not the shelf-stable dried morels.
   - canonical: Mushroom
     match: [蘑菇]
-    families: ["1.1", "2"]
+    families: ["1.1"]
   - canonical: Potato
     match: [土豆, 马铃薯]
     families: ["1.1", "1.2", "2"]
