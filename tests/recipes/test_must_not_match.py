@@ -324,10 +324,6 @@ REVIEWED_GUARD_REFUSALS: Final[frozenset[tuple[str, int]]] = frozenset(
         # -- found by the same naive join over the real corpus -------------------
         ("芝麻", 20),        # 臻品德 芝麻酱烧饼
         ("芝麻", 66),        # 思念 黑芝麻开心果玉汤圆
-        ("芝麻油", 20),      # 臻品德 芝麻酱烧饼
-        ("芝麻油", 25),      # 好丽友 高笑美芝麻饼干
-        ("芝麻油", 66),      # 思念 黑芝麻开心果玉汤圆
-        ("芝麻油", 102),     # 芝麻烧饼
         ("Clam", 161),       # Umji's 蛤蜊拌饭套餐 — 蛤蜊 is a fragment
         ("西兰花", 154),     # Forward Greens Micro Broccoli — family 1.1, not 1.2
         ("鸡蛋", 86),        # 爆浆咸蛋黄肉松流沙可頌 — 蛋 in 蛋黄
@@ -600,12 +596,12 @@ def test_every_row_either_guard_refuses_is_a_reviewed_flavour_descriptor() -> No
     A guard that refused correct answers would be a guard nobody keeps, and "is
     this matcher too strict" is the first question anyone asks when they see a
     high miss rate. So the footprint is measured and reviewed rather than
-    asserted in prose: 18 rows across 45 distinct frontmatter values, all of them
+    asserted in prose: 15 rows across 45 distinct frontmatter values, all of them
     a token appearing as a *fragment* of a longer product name
-    (`蛋` in `蛋挞`/`蛋黄酥`/`肉松小贝`/`皮蛋`, `芝麻油` in `芝麻烧饼`, `花蛤` in
-    `花蛤肉`, `Broccoli` in `Micro Broccoli`). Twelve of the eighteen are the
-    spec's six; the other six this ticket found by running the naive substring
-    join, and all six are the same defect.
+    (`蛋` in `蛋挞`/`蛋黄酥`/`肉松小贝`/`皮蛋`, `芝麻` in `芝麻烧饼`, `花蛤` in
+    `花蛤肉`, `Broccoli` in `Micro Broccoli`). Twelve of the fifteen are the
+    spec's six; the other three this ticket found by running the naive substring
+    join, and all three are the same defect.
 
     Set equality in both directions, exactly as `test_brand_lexicon.py`'s drift
     gate does: a new refusal fails as unreviewed, and a reviewed entry the corpus
@@ -626,9 +622,9 @@ def test_every_row_either_guard_refuses_is_a_reviewed_flavour_descriptor() -> No
     # And the spec's own six are inside it.
     spec_pairs = {(raw, row_id) for raw, ids in SPEC_ROWS.items() for row_id in ids}
     assert spec_pairs <= refused_by_a_guard
-    assert len(refused_by_a_guard) == 19
+    assert len(refused_by_a_guard) == 15
     # Every refusal carries a guard reason, and the split is the interesting part:
-    # 18 are *fragment* refusals and 1 is a *class* refusal of a name that really
+    # 14 are *fragment* refusals and 1 is a *class* refusal of a name that really
     # is a whole segment of the row. That one is the family guard's independent
     # value on the real corpus, and asserting the count means a change in which
     # rule is doing the work is visible rather than silent.
@@ -645,7 +641,7 @@ def test_every_row_either_guard_refuses_is_a_reviewed_flavour_descriptor() -> No
     # the committed corpus, and pinning the count means a change in which rule is
     # doing the work shows up here rather than as a slower test suite.
     assert by_class == {("西兰花", 154)}, by_class
-    assert len(by_segment) == 18
+    assert len(by_segment) == 14
     assert by_segment == REVIEWED_GUARD_REFUSALS - by_class
 
 
@@ -663,3 +659,137 @@ def test_the_stock_signal_cannot_be_used_to_bypass_a_guard() -> None:
         )
         assert held.pantry_item_id is None, raw
         assert held.in_stock is False, raw
+
+
+# --- the live catalog the 2026-12 lexicon aliases were measured against ------
+#
+# The committed 178-row snapshot predates rows #179-#254. These rows are copied
+# from the live `pantry_items.db` as **canonical names**, and the shipped
+# `build_snapshot()` derives the same basenames the app sees at runtime. A
+# fixture invented for this file would not catch the exact-token mistakes the
+# aliases are for — `Milk` as a bare token would match the Kefir row — so the
+# names are the live ones.
+LIVE_CATALOG: Final = synthetic_catalog(
+    [
+        (1, "Yuzu Tart", "1.1", "[]"),
+        (2, "Bell & Evans Boneless Skinless Chicken Breast, 8 Oz", "1.1", "[]"),
+        (5, "Lifeway Kefir Whole Milk Peach Organic, 8 Fl Oz", "1.1d", "[]"),
+        (20, "臻品德 芝麻酱烧饼 10只入 1.54 磅", "1.2s", "[]"),
+        (25, "好丽友 高笑美芝麻饼干 216 克", "4", "[]"),
+        (66, "思念 黑芝麻开心果玉汤圆 冷冻 200 克", "1.2d", "[]"),
+        (90, "365 Organic 1% Milk", "1.1d", "[]"),
+        (102, "芝麻烧饼", "1.1", "[]"),
+        (115, "MOOALA Organic Bananamilk, 48 FZ", "1.1d", "[]"),
+        (116, "365 By Whole Foods Market, Organic 1% Milk, 32 Fl Oz", "1.1d", "[]"),
+        (140, "新鲜大白菜 1 个", "1.1", "[]"),
+        (183, "Bell & Evans Boneless Skinless Chicken Thighs", "1.1", "[]"),
+        (
+            196,
+            "Tuk Tuk Go Clear Whey Protein Drink Mix - Mango Sticky Rice - 25g "
+            "Clear Whey Isolate - Thai Dessert Inspired- Refreshing Flavor - 19 "
+            "Servings - Post Workout Recovery",
+            "2",
+            "[]",
+        ),
+        (
+            199,
+            "Organic Valley Fat Free Milk, Ultra Pasteurized, Lactose Free, 64 Fl.Oz",
+            "1.1d",
+            "[]",
+        ),
+        (230, "365 Large Brown Grade A Eggs, 12 Count", "1.1", "[]"),
+        (236, "Siggi's Vanilla Whole Milk Skyr Yogurt, 4.4 OZ", "1.1", "[]"),
+        (253, "Wang 熟白芝麻 227 克", "1.1c", "[]"),
+    ]
+)
+
+
+def test_sesame_seed_and_sesame_oil_are_two_foods_not_one() -> None:
+    """#595: `芝麻` is a seed, `芝麻油` is an oil, and only the seed is #253.
+
+    The old entry listed both spellings in one class, so the row the seed
+    reached could be described as the oil and a `芝麻油` token could reach the
+    seed row. They are separate entries now.
+    """
+    for raw in ("芝麻", "白芝麻", "熟白芝麻", "熟芝麻"):
+        result = resolve(raw, LIVE_CATALOG, source="调料")
+        assert result.pantry_item_id == 253, raw
+        # `熟白芝麻` is also the row's own whole segment, so tier 5 answers it;
+        # `芝麻` itself only reaches the row through the synonym set. Both are
+        # the same food and neither is the oil.
+        assert result.match_method in {"synonym", "normalized_exact"}, raw
+    for raw in ("芝麻油", "香油", "麻油"):
+        result = resolve(raw, LIVE_CATALOG, source="调料")
+        assert result.match_method == "staples", raw
+        assert result.pantry_item_id is None, raw
+        assert result.candidate(253) is None, raw
+
+
+def test_sesame_oil_never_matches_the_sesame_seed_row() -> None:
+    """The must-not-match half of #595, on the live #253 row itself."""
+    result = resolve("芝麻油", LIVE_CATALOG, source="调料")
+    assert result.pantry_item_id != 253
+    assert 253 not in result.candidate_ids
+
+
+def test_sesame_flatbread_and_arugula_keep_their_own_answers() -> None:
+    """`芝麻烧饼` is #102 (exact name), and `芝麻菜` has no catalog row."""
+    flatbread = resolve("芝麻烧饼", LIVE_CATALOG)
+    assert flatbread.pantry_item_id == 102
+    assert flatbread.match_method == "exact_name"
+    arugula = resolve("芝麻菜", LIVE_CATALOG)
+    assert arugula.pantry_item_id is None
+    assert arugula.match_method == "unresolved"
+
+
+def test_milk_matches_plain_milk_and_never_kefir_skyr_or_bananamilk() -> None:
+    """#596: `牛奶` reaches the plain milk rows, by exact catalog spelling.
+
+    A bare `Milk` alias would match `Lifeway Kefir Whole Milk`, `Siggi's … Whole
+    Milk Skyr Yogurt` and would land on the Kefir row because it has the lowest
+    id. The aliases are the product cores instead.
+    """
+    result = resolve("牛奶", LIVE_CATALOG)
+    assert result.pantry_item_id == 90
+    assert {90, 116, 199} <= set(result.candidate_ids)
+    for refused in (5, 115, 236):
+        assert refused not in result.candidate_ids, refused
+        assert result.candidate(refused) is None, refused
+
+
+def test_milk_never_matches_the_kefir_row() -> None:
+    """The explicit must-not-match regression #596 asks for."""
+    result = resolve("牛奶", LIVE_CATALOG)
+    assert result.pantry_item_id != 5
+    assert 5 not in result.candidate_ids
+
+
+def test_rice_is_not_the_mango_sticky_rice_whey_protein() -> None:
+    """#596: dropping the `Rice` canonical stops #196 turning 🍚 green.
+
+    `Tuk Tuk Go Clear Whey Protein … Mango Sticky Rice` is family `2` and its
+    basename contains `Rice` as a whole segment, so the old synonym entry
+    resolved `米饭` to a protein powder.
+    """
+    for raw in ("Rice", "米饭", "🍚"):
+        result = resolve(raw, LIVE_CATALOG)
+        assert result.pantry_item_id is None, raw
+        assert 196 not in result.candidate_ids, raw
+
+
+def test_out_of_stock_catalog_aliases_resolve_precisely() -> None:
+    """#596: the three out-of-stock aliases the recipes actually write."""
+    assert resolve("大白菜", LIVE_CATALOG).pantry_item_id == 140
+    assert resolve("白菜", LIVE_CATALOG).pantry_item_id == 140
+    assert resolve("鸡胸肉", LIVE_CATALOG).pantry_item_id == 2
+    assert resolve("Breast", LIVE_CATALOG).pantry_item_id == 2
+    assert resolve("鸡腿肉", LIVE_CATALOG).pantry_item_id == 183
+    assert resolve("Thighs", LIVE_CATALOG).pantry_item_id == 183
+
+
+def test_an_egg_with_a_quantity_still_resolves_to_the_egg_row() -> None:
+    """P1's measured case: `鸡蛋 1个` is #230, not a miss."""
+    result = resolve("鸡蛋 1个", LIVE_CATALOG)
+    assert result.parsed_name == "鸡蛋"
+    assert result.pantry_item_id == 230
+    assert result.match_method == "synonym"

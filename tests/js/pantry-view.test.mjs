@@ -289,13 +289,16 @@ test('a row shows the Pantry.md name, the in-stock state, and the recipe links',
     // read.
     assert.equal(greens.querySelector('[data-role="item-name"]').textContent, '空心菜嫩苗 0.95-1.05 磅');
     assert.equal(greens.querySelector('[data-role="item-state"]').textContent, STATE_LABELS['in-stock']);
-    assert.equal(greens.querySelector('[data-role="item-name-source"]').textContent, NAME_SOURCE_LABELS.stock);
-    // …and the recipe's own word is shown, not merged.
+    // The stock side is the default and its name needs no sentence: "取自
+    // Pantry.md" was redundant copy on every in-stock row. The recipe's own word
+    // still is shown, not merged.
+    assert.equal(greens.querySelector('[data-role="item-name-source"]'), null);
     assert.equal(
       greens.querySelector('[data-role="item-other-names"]').dataset.names,
       '空心菜',
       'the recipe side of the disagreement is not on the row',
     );
+    assert.ok(!textOf(greens).includes('取自 Pantry.md'));
     const link = greens.querySelector('[data-role="recipe-link"]');
     assert.equal(link.getAttribute('href'), '#/recipe/%E6%8B%8C%E7%A9%BA%E5%BF%83%E8%8F%9C');
     assert.equal(link.textContent, '拌空心菜');
@@ -330,6 +333,8 @@ test('an item in the house that no recipe uses is a row with a sentence, not lin
     assert.equal(milk.dataset.recipes, '0');
     assert.equal(milk.querySelectorAll('[data-role="recipe-link"]').length, 0);
     assert.match(textOf(milk.querySelector('[data-role="item-no-recipes"]')), /没有一道用它/);
+    assert.equal(milk.querySelector('[data-role="item-name-source"]'), null);
+    assert.ok(!textOf(milk).includes('取自 Pantry.md'));
   } finally {
     unmount();
     dom.restore();
@@ -348,10 +353,25 @@ test('an item the house does NOT have is still a row', async () => {
     assert.equal(arugula.querySelector('[data-role="item-state"]').textContent, STATE_LABELS['out-of-stock']);
     assert.equal(arugula.querySelector('[data-role="item-name"]').textContent, 'Arugula');
     // …and it is named by the RECIPE, because no Pantry.md line reached this
-    // Pantry Item. The row says which, rather than presenting one file's word as
-    // if both files had agreed.
+    // Pantry Item. That label stays: it says something the row cannot say by
+    // itself.
     assert.equal(arugula.querySelector('[data-role="item-name-source"]').textContent, NAME_SOURCE_LABELS.recipe);
     assert.equal(arugula.querySelector('[data-role="item-other-names"]'), null);
+  } finally {
+    unmount();
+    dom.restore();
+  }
+});
+
+test('no row repeats “取自 Pantry.md” — the stock name is the default, not a claim', async () => {
+  const { dom, unmount, rows } = await render({ recipes: MIXED });
+  try {
+    for (const row of rows) {
+      assert.ok(!textOf(row).includes('取自 Pantry.md'), textOf(row));
+    }
+    const milk = rows.find((node) => node.dataset.id === '90');
+    // The meaningful half survives: the no-recipe sentence is still there.
+    assert.match(textOf(milk), /菜谱里没有一道用它/);
   } finally {
     unmount();
     dom.restore();

@@ -144,13 +144,14 @@ HELPER_OUTPUT: Final = re.compile(r"(\d+)\s*项\s*·\s*💵\s*\$([\d,]+\.\d{2})"
 #: discipline as `EXPECTED_*` above, for the same reason: a re-import or a
 #: normalizer change that moves a golden expectation has to be a deliberate,
 #: reviewed edit. 50 listed rows, 5 of them bare `k/N` units, so 45 product
-#: lines: 3 exact, 40 basename, 2 override, 0 unresolved.
+#: lines — minus the **3** open lines under `# 4 零食`, which this app hides, so
+#: 42: 3 exact, 37 basename, 2 override, 0 unresolved.
 EXPECTED_STOCK_JOIN: Final[dict[str, int]] = {
     "listedRows": 50,
     "unitRows": 5,
-    "lineCount": 45,
+    "lineCount": 42,
     "exactTier": 3,
-    "basenameTier": 40,
+    "basenameTier": 37,
     "overrideTier": 2,
     "unjoined": 0,
 }

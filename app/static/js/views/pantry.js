@@ -116,9 +116,15 @@ export const STATE_LABELS = Object.freeze({
   'out-of-stock': '不在库存',
 });
 
-/** Where the row's name came from, said on the row. See the header note. */
+/** Where the row's name came from, said on the row. See the header note.
+ *
+ * The stock side is the default and needs no sentence: printing "取自 Pantry.md"
+ * on every in-stock row was redundant copy, and it made the meaningful half of
+ * the subtitle (`菜谱里写作：…`, `菜谱里没有一道用它`) read as an afterthought.
+ * The recipe side keeps its label because it explains why the name is not the
+ * user's own pantry text. */
 export const NAME_SOURCE_LABELS = Object.freeze({
-  [NAME_FROM_STOCK]: '取自 Pantry.md',
+  [NAME_FROM_STOCK]: '',
   [NAME_FROM_RECIPE]: '取自菜谱（Pantry.md 没有对上的行）',
   id: '两个来源都没有名字',
 });
@@ -181,11 +187,19 @@ function recipeLinks(item) {
  * stock state, name source, recipe count.
  */
 function itemRow(item) {
+  // An empty label means the source needs no sentence (a Pantry.md name is the
+  // default). `||` would treat that as a missing key and print the id label, so
+  // the lookup has to distinguish "present but empty" from "not a source".
+  const sourceLabel = Object.prototype.hasOwnProperty.call(NAME_SOURCE_LABELS, item.nameFrom)
+    ? NAME_SOURCE_LABELS[item.nameFrom]
+    : NAME_SOURCE_LABELS.id;
   const notes = [
-    el('span', {
-      dataset: { role: 'item-name-source' },
-      text: NAME_SOURCE_LABELS[item.nameFrom] || NAME_SOURCE_LABELS.id,
-    }),
+    sourceLabel
+      ? el('span', {
+          dataset: { role: 'item-name-source' },
+          text: sourceLabel,
+        })
+      : null,
     // The other source's name, shown and not merged. Empty when both sides
     // agree or when there is no second name to show.
     item.otherNames.length

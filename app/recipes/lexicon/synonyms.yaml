@@ -75,6 +75,12 @@ synonyms:
   - canonical: Cabbage
     match: [包菜, 卷心菜, 圆白菜]
     families: ["1.1", "1.2"]
+  # The catalog row is `新鲜大白菜 1 个` (#140) and the recipes write the shorter
+  # `大白菜` / `白菜`. The row's own spelling is listed so the segment guard can
+  # accept the whole basename rather than a fragment of it.
+  - canonical: "Fresh Chinese Cabbage"
+    match: [大白菜, 白菜, 新鲜大白菜]
+    families: ["1.1"]
   - canonical: Baby Chinese Cabbage
     match: [娃娃菜]
     families: ["1.1", "1.2"]
@@ -112,9 +118,27 @@ synonyms:
   - canonical: Egg
     match: [鸡蛋, 蛋, Eggs]
     families: ["1.1", "1.1d", "1.2"]
-  - canonical: Rice
-    match: [米饭, 白米饭]
-    families: ["1.1", "1.2", "2"]
+  # `Rice` was the false-positive canonical: its only catalog hit was
+  # `Tuk Tuk Go Clear Whey Protein … Mango Sticky Rice` (#196), a family-`2`
+  # protein powder, so a `🍚` chip turned green on a product nobody would call
+  # rice. The broad entry is gone. This narrow one exists only so the common
+  # `米饭` / `🍚` / `Rice` words cannot fall through tier 5 to #196; its class
+  # allowlist deliberately excludes family `2`, where #196 lives. A real rice row
+  # should be added here explicitly when the catalog has one.
+  - canonical: 米饭
+    match: [白米饭, Rice]
+    families: ["1.1", "1.2"]
+  # `牛奶` must reach the plain milk rows and never the Kefir / Skyr / Bananamilk
+  # ones. A bare `Milk` alias would match `Lifeway Kefir Whole Milk` (#5) and,
+  # because #5 has the lowest id, the single-class rule would adopt it — that is
+  # the exact false positive this entry exists to avoid. So the aliases are the
+  # catalog's own product cores: both `365 … Organic 1% Milk` rows share #90/#116's
+  # basename, and #199 is the long `Organic Valley … 64 Fl.Oz` core.
+  - canonical: 牛奶
+    match:
+      - Organic 1% Milk
+      - Organic Valley Fat Free Milk Ultra Pasteurized Lactose Free 64 Fl.Oz
+    families: ["1.1", "1.1c"]
   # --- fish, meat, herbs --------------------------------------------------
   - canonical: Mackerel
     match: [鲭鱼, 青花鱼, 鲅鱼]
@@ -122,11 +146,17 @@ synonyms:
   - canonical: Clam
     match: [花蛤, 蛤蜊, 花蛤肉, 蛤蜊肉, clams]
     families: ["1.2", "1.2m", "1.2s", "2"]
+  - canonical: "Chicken Breast"
+    match: [鸡胸肉, Breast]
+    families: ["1.1", "1.2", "1.2m"]
   - canonical: "Chicken Wing"
     match: [鸡翅, 鸡翅膀, "Chicken Wings"]
     families: ["1.1", "1.2", "1.2m"]
+  # The catalog spells the row `Bell & Evans Boneless Skinless Chicken Thighs`,
+  # so `Thighs` is the whole segment the row carries; `鸡腿肉` is what the
+  # recipes write. `鸡腿` stays because some notes write only that.
   - canonical: "Chicken Thigh"
-    match: [鸡腿, 琵琶腿]
+    match: [鸡腿, 鸡腿肉, 琵琶腿, Thighs]
     families: ["1.1", "1.2", "1.2m"]
   - canonical: Shishito
     match: [小米椒, 朝天椒]
@@ -155,17 +185,27 @@ synonyms:
   - canonical: Lime
     match: [青柠]
     families: ["1.1", "1.1f", "1.2"]
-  # --- the three `调料` that also appear as free-standing names ------------
-  # `Garlic` and `Sesame` are in this file even though the ladder's staples
-  # tier already covers them as `调料`, because the flavour-descriptor rows they
-  # must NOT reach (110 / 20 / 25 / 66 / 102) are reachable through tier 6, and
-  # an entry is what makes the two guards demonstrable on the real catalog
-  # rather than only on a synthetic one.
+  # --- the `调料` that also appear as free-standing names ------------------
+  # `Garlic`, the two Sesame foods and `Ginger` are in this file even though the
+  # ladder's staples tier already covers most of them as `调料`, because the
+  # flavour-descriptor rows they must NOT reach (110 / 20 / 25 / 66 / 102) are
+  # reachable through tier 6, and an entry is what makes the two guards
+  # demonstrable on the real catalog rather than only on a synthetic one.
   - canonical: Garlic
     match: [蒜, 蒜蓉]
     families: ["1.1", "1.2"]
-  - canonical: Sesame
-    match: [芝麻, 芝麻油]
+  # `芝麻` (the seed) and `芝麻油` (the oil) are **two foods**, and merging them
+  # was a real false positive: the seed's row (`Wang 熟白芝麻`, #253) is a
+  # condiment, while `芝麻油` is assumed on hand by the staples tier and must
+  # never reach that row. The catalog spells the seed with a brand prefix, so
+  # `熟白芝麻` is listed as the row's own spelling — the segment guard then
+  # accepts it as a whole segment rather than as a fragment of the brand-prefixed
+  # basename.
+  - canonical: Sesame Seed
+    match: [芝麻, 白芝麻, 熟白芝麻, 熟芝麻, Sesame Seeds, Sesame]
+    families: ["1.1", "1.1c"]
+  - canonical: Sesame Oil
+    match: [芝麻油, 香油, 麻油]
     families: ["1.1", "1.1c"]
   - canonical: Ginger
     match: [姜, 姜片]

@@ -152,7 +152,7 @@ test('an item only a recipe mentions is named by the recipe and is NOT in stock'
   assert.deepEqual(item.stockLines, []);
 });
 
-test('either scallion candidate links the recipe, but only the joined one is in stock', () => {
+test('a multi-candidate slot attaches the recipe ONLY to the stocked sibling', () => {
   const names = new Map([[208, '青葱'], [245, '大头葱']]);
   const scallion = slot({
     rawValue: '葱', parsedName: '葱', pantryItemId: 208, candidateItemIds: [208, 245],
@@ -169,14 +169,82 @@ test('either scallion candidate links the recipe, but only the joined one is in 
     assert.equal(index.counts.slots, 1, 'two item edges are still one recipe slot');
     assert.equal(index.counts.inStock, 1);
     assert.equal(index.counts.inStockWithoutRecipe, 0);
-    for (const candidate of names.keys()) {
-      const item = byId(index, candidate);
-      assert.deepEqual(item.recipes.map((entry) => entry.noteName), ['葱油面']);
-      assert.equal(item.slotCount, 1);
-      assert.equal(item.state, candidate === stockedId ? IN_STOCK : OUT_OF_STOCK);
-    }
-    assert.equal(byId(index, stockedId).name, name);
+    const stocked = byId(index, stockedId);
+    assert.deepEqual(stocked.recipes.map((entry) => entry.noteName), ['葱油面']);
+    assert.equal(stocked.slotCount, 1);
+    assert.equal(stocked.state, IN_STOCK);
+    assert.equal(stocked.name, name);
+    // The unstocked sibling is NOT a row at all. Before this rule, `葱` painted
+    // two rows — one in stock and one out of stock — for one jar on the shelf.
+    const unstockedId = [...names.keys()].find((id) => id !== stockedId);
+    assert.equal(byId(index, unstockedId), undefined);
   }
+});
+
+test('a multi-candidate slot with NO stocked sibling is ONE out-of-stock row', () => {
+  // The Kale shape without a Pantry.md line: four candidates, none held. Four
+  // duplicate out-of-stock rows would be the same bug as four in-stock ghosts.
+  const kale = slot({
+    rawValue: 'Kale',
+    parsedName: 'Kale',
+    pantryItemId: 56,
+    candidateItemIds: [10, 36, 56, 202],
+    inStock: false,
+  });
+  const index = buildIngredientIndex(
+    payload([recipe('微波菜菜', [kale])], { stockJoin: { lines: [] } }),
+  );
+  assert.equal(index.counts.slots, 1);
+  assert.equal(index.items.length, 1);
+  const row = byId(index, 56);
+  assert.ok(row, 'the adopted id must be the one out-of-stock row');
+  assert.equal(row.state, OUT_OF_STOCK);
+  assert.deepEqual(row.recipes.map((entry) => entry.noteName), ['微波菜菜']);
+  for (const id of [10, 36, 202]) assert.equal(byId(index, id), undefined, id);
+});
+
+test('Kale attaches to the stocked #202 and never emits a #56 “Kale · 在货” ghost', () => {
+  // The v0.7.17 screenshot: candidateItemIds [10,36,56,202], only #202 is in
+  // Pantry.md, and #56 (the adopted id) rendered as
+  // `Kale — 取自菜谱（Pantry.md 没有对上的行）· 在货`. An unstocked sibling
+  // must never carry the slot's `inStock: true`, and it must not be a row.
+  const kale = slot({
+    rawValue: 'Kale',
+    parsedName: 'Kale',
+    pantryItemId: 56,
+    candidateItemIds: [10, 36, 56, 202],
+    inStock: true,
+  });
+  const chopped = {
+    lineIndex: 401,
+    section: '1.2',
+    text: '365 by Whole Foods Market, Organic Chopped Kale, 16 oz',
+    core: 'Chopped Kale',
+    stockJoinState: 'joined',
+    tier: 2,
+    pantryItemIds: [202],
+    overrideKey: 'chopped kale',
+    overrideName: null,
+    repairHint: null,
+  };
+  const index = buildIngredientIndex(
+    payload([recipe('微波菜菜', [kale])], {
+      stockJoin: { lineCount: 1, unjoinedCount: 0, tierCounts: {}, guidance: '', lines: [chopped] },
+    }),
+  );
+  const row = byId(index, 202);
+  assert.ok(row, 'the stocked Chopped Kale row is missing');
+  assert.equal(row.state, IN_STOCK);
+  assert.equal(row.name, '365 by Whole Foods Market, Organic Chopped Kale, 16 oz');
+  assert.equal(row.ids.length, 1);
+  assert.deepEqual(row.recipes.map((entry) => entry.noteName), ['微波菜菜']);
+  for (const id of [10, 36, 56]) {
+    assert.equal(byId(index, id), undefined, `unstocked sibling #${id} became a row`);
+  }
+  const inStockNamedKale = index.items.filter(
+    (item) => item.name === 'Kale' && item.state === IN_STOCK,
+  );
+  assert.deepEqual(inStockNamedKale, [], 'a recipe-only name claimed to be in stock');
 });
 
 test('absent or empty candidate lists fall back to the adopted id, not slot-level stock', () => {

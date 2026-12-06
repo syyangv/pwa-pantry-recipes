@@ -34,7 +34,10 @@ Nine obligations, kept apart because each fails in its own way:
    shipped entries are both still resolvable against the frozen catalog — a typo
    in a reviewed repair file must be a red build.
 8. **The join's universe agrees with the parser's notion of a unit**, and the
-   frozen note's measured numbers (45 product lines, 3/40/2/0) are pinned.
+   frozen note's measured numbers (42 product lines, 3/37/2/0) are pinned. The
+   three open lines under `# 4 零食` are deliberately not in that denominator:
+   this app hides snacks, so a snack line is not a hit, a miss, or a stock
+   answer.
 9. **Every mutant is killed.** A green test that cannot fail is worse than no
    test, and the join is the app's weakest link: the tier order, the override
    tier's read-time resolution, the `unjoined` bucket, and the fail-closed raise
@@ -86,15 +89,18 @@ MEASURED_MISSES: Final = (
     ),
 )
 #: `PantrySnapshot.total` on the frozen note: 50 listed rows, 5 of them bare
-#: `k/N` units, 4 of them unit parents. `line_count` is therefore 50 - 5 = 45.
+#: `k/N` units, 4 of them unit parents. `line_count` is therefore 50 - 5 = 45 —
+#: minus the **3** open product lines under `# 4 零食`, which this app hides from
+#: the 食材 tab and from the stock projection. So 42.
 FROZEN_LISTED_ROWS: Final = 50
 FROZEN_UNIT_ROWS: Final = 5
-FROZEN_LINES: Final = 45
-#: 3 exact, 40 basename, 2 override, 0 unresolved. See the module docstring for
-#: why this is not the spec's "2 failures in 46 open lines" and why both numbers
-#: are right.
+FROZEN_LINES: Final = 42
+#: 3 exact, 37 basename, 2 override, 0 unresolved. The three section-4 lines
+#: were all basename hits (十蔬米饼 158, 香甜麻花 178, 甘栗仁 131), so only the
+#: basename counter moves. See the module docstring for why this is not the
+#: spec's "2 failures in 46 open lines" and why both numbers are right.
 FROZEN_EXACT: Final = 3
-FROZEN_BASENAME: Final = 40
+FROZEN_BASENAME: Final = 37
 FROZEN_OVERRIDE: Final = 2
 FROZEN_UNJOINED: Final = 0
 
@@ -257,7 +263,7 @@ def test_the_basename_tier_reaches_a_row_the_name_tier_cannot(settings, store) -
     The pantry side carries a size range; the catalog row is
     `空心菜嫩苗 0.95-1.05 磅` too, so the *names* are not equal after folding and
     only the shared product core is. This is the tier that makes the join work
-    for the 40 of 45 lines it carries on the frozen note.
+    for most of the lines it carries on the frozen note.
     """
     import app.pantry.stock as stock_module
 
@@ -748,13 +754,14 @@ def test_the_unit_filter_agrees_with_the_parser_on_every_frozen_row() -> None:
 
 
 def test_the_frozen_notes_measured_join_is_pinned(stock) -> None:
-    """45 product lines: 3 exact, 40 basename, 2 override, **0 unjoined**.
+    """42 product lines: 3 exact, 37 basename, 2 override, **0 unjoined**.
 
     The tier split is the join's health number, so it is pinned rather than
     recomputed-and-hoped-for. The `unjoined == 0` half is the load-bearing
     claim: with the shipped override file, every open product line on the frozen
     note reaches a live catalog row, and the two lines that could not be
-    explained without it are explained.
+    explained without it are explained. The three open `# 4 零食` lines are not
+    in this denominator at all — they are hidden, not reported as misses.
     """
     join = stock.join
     assert join.line_count == FROZEN_LINES
@@ -772,12 +779,12 @@ def test_the_frozen_notes_measured_join_is_pinned(stock) -> None:
         FROZEN_UNIT_ROWS
     )
     assert stock.open_count == 46, "PantrySnapshot.total, the dataviewjs's own figure"
-    # 44 names for 45 lines: 原味糯米笋 248 克 appears twice on the note.
-    assert len(stock.in_stock_names) == 44
-    # 46 ids for 44 names: two lines are two-row collisions, one of them reached
+    # 42 lines → 41 names: 原味糯米笋 248 克 appears twice on the note.
+    assert len(stock.in_stock_names) == 41
+    # 43 ids for 41 names: two lines are two-row collisions, one of them reached
     # on the exact tier (`Chocolate Crepe (30 servings)`) and one on the basename
     # tier (`organic 1% milk`).
-    assert len(stock.in_stock_ids) == 46
+    assert len(stock.in_stock_ids) == 43
 
 
 def test_the_money_figure_through_this_path_is_the_agreed_one(stock) -> None:
@@ -786,12 +793,49 @@ def test_the_money_figure_through_this_path_is_the_agreed_one(stock) -> None:
     `PantryStockIndex.inventory_figure` delegates to #7's `untagged_inventory`
     rather than summing anything, so the per-unit invariant has one owner in this
     app. The number is the frozen one `Helper/scripts/pantry_snapshot.py`
-    reported for this exact note.
+    reported for this exact note. Hiding snacks is a *projection* rule for the
+    食材 tab, not a change to the vault's money figure.
     """
     figure = stock.inventory_figure
     assert (figure.count, figure.total, figure.excluded_parents) == (40, 166.90, 4)
     assert stock.stock_revision == stock.note_revision
     assert stock.stock_revision.startswith("sha256:")
+
+
+def test_section_4_snacks_are_hidden_from_the_stock_join(settings, store, catalog) -> None:
+    """#597: `# 4 零食` is not a stock answer and not an `unjoined` row.
+
+    The source of truth is the section number, because this repo deliberately
+    has no Pantry Category code-to-label map. A snack line is skipped before the
+    join, so it cannot inflate `stockUnjoinedCount` and cannot become a 食材 row.
+    """
+    import app.pantry.stock as stock_module
+
+    index = _index(
+        stock_module,
+        settings,
+        store,
+        catalog,
+        body=(
+            "# 1 冰箱\n"
+            "- [ ] 365 By Whole Foods Market, Organic 1% Milk, 32 Fl Oz 💵 $4.00 ➕ 2026-09-22\n"
+            "# 4 零食\n"
+            "- [ ] 完全无法解释的零食 💵 $9.99 ➕ 2026-09-22\n"
+            "- [ ] 香甜麻花 2根 400 克 💵 $4.88 ➕ 2026-09-22\n"
+        ),
+    )
+    try:
+        join = index.join
+        assert [hit.text for hit in join.hits] == [
+            "365 By Whole Foods Market, Organic 1% Milk, 32 Fl Oz"
+        ]
+        assert join.unjoined == ()
+        assert join.line_count == 1
+        assert join.in_stock_names == frozenset({"organic 1% milk"})
+        assert 90 in join.in_stock_ids and 116 in join.in_stock_ids
+        assert 178 not in join.in_stock_ids
+    finally:
+        index.close()
 
 
 # --- 8. The frozen catalog helper (kept last: it is shared state) -----------

@@ -65,6 +65,17 @@
  * collapsed, or thresholded. `counts.inStockWithoutRecipe` is what makes the
  * reverse case (in the house, in no recipe) countable rather than a surprise.
  *
+ * **A SLOT'S `inStock` IS A FACT ABOUT THE SLOT, NOT ABOUT EACH CANDIDATE.**
+ * `candidateItemIds` can name four Pantry Items (Kale: 10, 36, 56, 202) while
+ * only one of them has a line in `Pantry.md`. A row per candidate therefore
+ * painted an unstocked sibling with the slot's `inStock: true` — the v0.7.17
+ * "Kale — 取自菜谱 · 在货" ghost on an id with no pantry line. So a slot is
+ * attached only to the candidate ids that a resolved Stock Join line actually
+ * holds; when **none** is held it is attached to the adopted id alone, one
+ * out-of-stock row instead of four duplicate ones. An item only the Stock Join
+ * knows still gets its own row, because that row comes from the line, not from
+ * a slot.
+ *
  * **NO RECIPE SCORE IS PRINTED ON A ROW.** Each nested recipe carries the
  * server's `found`/`total`, but that is the score of the WHOLE recipe, not of
  * this ingredient's contribution to it, and putting it beside an ingredient
@@ -240,6 +251,17 @@ export function buildIngredientIndex(payload) {
   const unresolvedLines = [];
   let slotCount = 0;
 
+  /* Which catalog ids a real, resolved Pantry.md line actually holds. A slot's
+   * `inStock` is "any candidate is held"; it cannot say *which* candidate, and a
+   * row built from that flag would claim the unstocked sibling is in stock. So a
+   * multi-candidate slot is attached only to the siblings this set contains. */
+  const stockedIds = new Set();
+  for (const line of lines) {
+    if ((line && line.stockJoinState) === 'unresolved') continue;
+    const ids = Array.isArray(line && line.pantryItemIds) ? line.pantryItemIds : [];
+    for (const id of ids) if (id !== null && id !== undefined) stockedIds.add(id);
+  }
+
   for (const recipe of recipes) {
     const slots = Array.isArray(recipe && recipe.ingredients) ? recipe.ingredients : [];
     for (const slot of slots) {
@@ -248,7 +270,14 @@ export function buildIngredientIndex(payload) {
       slotCount += 1;
       const name = slotName(slot);
       const ref = slotRef(recipe, slot);
-      for (const id of ids) {
+      /* ONE row per slot when nothing is held. Before this, a Kale slot with
+       * four candidates painted four identical out-of-stock rows. */
+      const stocked = ids.filter((id) => stockedIds.has(id));
+      const adopted = slot && slot.pantryItemId;
+      const targets = stocked.length
+        ? stocked
+        : [adopted === null || adopted === undefined ? ids[0] : adopted];
+      for (const id of targets) {
         const item = touch(byId, id);
         if (name && !item.recipeNames.includes(name)) item.recipeNames.push(name);
         item.seasoningOnly =

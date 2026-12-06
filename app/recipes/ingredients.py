@@ -48,6 +48,15 @@ EMOJI_NAMES: Final[dict[str, str]] = {
     "🍄": "蘑菇",
     "🐔": "鸡肉",
     "🍞": "面包",
+    "🧅": "洋葱",
+    "🍉": "西瓜",
+    "🧈": "黄油",
+    "🦀": "螃蟹",
+    "🦞": "龙虾",
+    "🍋": "柠檬",
+    "🍆": "茄子",
+    "🦐": "虾",
+    "🥬": "生菜",
 }
 
 # Decision-dense (F15): the run is an explicit range class plus the two
@@ -72,6 +81,37 @@ _QUOTE_PAIRS: Final[dict[str, str]] = {
 
 _WIKILINK: Final = re.compile(r"\A\[\[(?P<target>.*)\]\]\Z", re.DOTALL)
 
+#: A trailing quantity, and the qualifier that can follow it. Recipe frontmatter
+#: is free text: `鸡蛋 1个`, `香菜 2棵（叶）`, `黄油 15g`. None of that is part of
+#: the food's name, and leaving it on turns a resolvable Ingredient into a miss.
+#:
+#: `（…）` is NFKC-folded to `(…)` before this runs, so the ASCII spelling is the
+#: one the parser needs; the full-width alternative is kept for the raw source a
+#: reader may be looking at.
+_TRAILING_QUANTITY: Final = re.compile(
+    r"\s*\d+(?:[./]\d+)?\s*"
+    r"(?:tbsp|tsp|汤匙|茶匙|人份|ml|克|个|棵|瓣|把|片|根|勺|g|T)"
+    r"(?:\s*\([^)]*\))?\s*$",
+    re.IGNORECASE,
+)
+#: A quantity **prefix** is the other shape: `1/2 tsp 干辣椒碎`, `2 1/2 tbsp 生抽`.
+#: It must be stripped before the `/` alt-pair split, or `1/2` becomes the left
+#: side of an alt pair and the ladder sees the food name `1`.
+_LEADING_QUANTITY: Final = re.compile(
+    r"^\s*(?:\d+\s+)?\d+(?:[./]\d+)?\s*"
+    r"(?:tbsp|tsp|汤匙|茶匙|人份|ml|克|个|棵|瓣|把|片|根|勺|g|T)"
+    r"\s*",
+    re.IGNORECASE,
+)
+#: A trailing `，…` is a qualifier (`干辣椒碎，可选`), not part of the name. The
+#: **Chinese** comma only: an ASCII comma is part of a real product name
+#: (`Sugar, 4 Lb`) and tier 2 matches that name exactly, so stripping it would
+#: turn an exact match into a different food.
+_TRAILING_QUALIFIER: Final = re.compile(r"，[^，]*$")
+#: A `/` between digits is a fraction, never an alternative. P2 keeps `1/2` from
+#: becoming the alt-pair name `1`; this predicate is the parser half of the rule.
+_FRACTION_SLASH: Final = re.compile(r"\d\s*/\s*\d")
+
 
 @dataclass(frozen=True)
 class ParsedIngredient:
@@ -89,14 +129,22 @@ class ParsedIngredient:
 def parse_ingredient_value(raw: str) -> ParsedIngredient:
     """Parse a `材料` / `调料` value into `(raw, parsed_name, parse_method)`.
 
-    Order: NFKC → one layer of matching surrounding quotes → `[[…]]` wikilink →
+    Order: NFKC → one layer of matching surrounding quotes → trailing
+    quantity/qualifier text and a leading quantity prefix → `[[…]]` wikilink →
     leading emoji run → a leading `/` makes it an emoji+alt pair → an
     emoji-only value names itself from `EMOJI_NAMES` → a remaining `/` makes it
     a bare `X/Y` pair whose **left** side is the CJK primary → otherwise the
-    value is the name.
+    value is the name. A `/` between digits is a fraction and never an alt pair.
     """
-    working = unicodedata.normalize("NFKC", raw)
-    working = _strip_one_quote_layer(working.strip())
+    working = _strip_one_quote_layer(raw.strip())
+    # The qualifier is stripped **before NFKC**, because NFKC folds `，` to an
+    # ASCII comma — and an ASCII comma is part of a real product name
+    # (`Sugar, 4 Lb`), whose exact match tier 2 owns. Two passes so
+    # `干辣椒碎，可选，切碎` loses both qualifiers rather than only the last one.
+    for _ in range(2):
+        working = _TRAILING_QUALIFIER.sub("", working).strip()
+    working = unicodedata.normalize("NFKC", working)
+    working = _strip_quantities_and_qualifier(working)
 
     wikilink = _WIKILINK.match(working)
     if wikilink is not None:
@@ -108,9 +156,26 @@ def parse_ingredient_value(raw: str) -> ParsedIngredient:
         return _parsed(raw, remainder[1:], "emoji_alt")
     if run is not None and not remainder:
         return _parsed(raw, _emoji_key_name(working), "emoji_only")
-    if "/" in remainder:
+    if "/" in remainder and _FRACTION_SLASH.search(remainder) is None:
         return _parsed(raw, remainder.split("/", 1)[0], "alt_pair")
     return _parsed(raw, remainder, "bare")
+
+
+def _strip_quantities_and_qualifier(value: str) -> str:
+    """Remove a trailing `，…` and any quantity text at either end.
+
+    Two passes because the shapes compose: `鸡蛋 1个，打散` has the qualifier
+    outside the quantity, while a doubled size (`10g 1 包`) leaves a second
+    quantity behind once the first is gone. The function is deliberately not a
+    general cleaner — it removes only the two ends, and only when the end is a
+    recognised quantity or a `，`-introduced qualifier.
+    """
+    working = value.strip()
+    for _ in range(2):
+        working = _TRAILING_QUALIFIER.sub("", working).strip()
+        working = _TRAILING_QUANTITY.sub("", working).strip()
+    working = _LEADING_QUANTITY.sub("", working)
+    return working.strip()
 
 
 def strip_leading_emoji_run(value: str) -> str:

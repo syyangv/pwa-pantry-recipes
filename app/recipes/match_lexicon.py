@@ -68,9 +68,11 @@ _KNOWN_ENTRY_KEYS: Final = frozenset({"canonical", "match", "families"})
 
 #: A name is not a paragraph. The same shape `app/pantry/stock.py` uses for its
 #: override file, and for the same reason: it keeps a pasted dataview block or a
-#: whole note out of the index. 64 is far above the longest real synonym
-#: (`Chicken Wings`) and far below any line worth indexing.
-MAX_NAME_CHARS: Final = 64
+#: whole note out of the index. 96 is above the longest real synonym
+#: (`Chicken Wings`) and above the longest catalog product core this file needs
+#: to spell out (`Organic Valley … Lactose Free 64 Fl.Oz`, 73 chars), while still
+#: refusing a sentence.
+MAX_NAME_CHARS: Final = 96
 #: A Pantry Category *code*, not a label: `1.1`, `1.1c`, `4`, `2`, `skip`.
 #: `CONTEXT.md` defines no code-to-display-text mapping, so the matcher uses the
 #: code only as a food-class predicate and must never infer a label from it.

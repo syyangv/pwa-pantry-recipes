@@ -116,13 +116,14 @@ def test_a_value_that_reduces_to_nothing_is_tier_0_too(raw: str) -> None:
 # --- tier 1 ----------------------------------------------------------------
 
 
-@pytest.mark.parametrize("raw", ["4", "[[id:4]]", "[[4]]", "id:4", "  4  "])
+@pytest.mark.parametrize("raw", ["4", "[[id:4]]", "id:4", "  4  "])
 def test_tier_1_resolves_an_id_the_user_wrote_down(raw: str) -> None:
     """An explicit Pantry Item id wins, and only while it is live.
 
-    `[[id:4]]` reaches the parser as a wikilink whose target is `id:4` and `4` is
-    a `bare` value whose name *is* the digits, so the id is read from `raw` and
-    `parsed_name` both.
+    Only two shapes are an explicit id: `id:N` (also `[[id:N]]`) and a bare
+    integer that is the **entire raw value**. `[[4]]` is deliberately not one;
+    it is a wikilink whose target happens to be digits, not a statement that a
+    Pantry Item id was meant.
     """
     result = resolve(raw, SIMPLE)
     assert result.match_method == "exact_id", raw
@@ -130,6 +131,38 @@ def test_tier_1_resolves_an_id_the_user_wrote_down(raw: str) -> None:
     assert result.pantry_item_id == 4, raw
     assert result.confidence == 1.0, raw
     assert result.candidates[0].relation == "exact_id", raw
+
+
+def test_tier_1_never_reads_a_derived_parsed_name() -> None:
+    """P2: a name the *parser* derived cannot become a written id.
+
+    `1/2 tsp 干辣椒碎` used to parse as `parsed_name == "1"` through the alt-pair
+    split, and tier 1 accepted that `"1"` as a written id. The fix is both in the
+    parser (P1) and here: tier 1 reads `raw` only, so even a caller that hands the
+    ladder an old parsed shape cannot turn a fraction into `Yuzu Tart` (#1).
+    """
+    from app.recipes.ingredients import ParsedIngredient
+
+    parsed = ParsedIngredient(
+        raw="1/2 tsp 干辣椒碎", parsed_name="1", parse_method="alt_pair"
+    )
+    result = matcher.resolve_ingredient(parsed, None, CATALOG)
+    assert result.match_method != "exact_id"
+    assert result.pantry_item_id != 1
+    assert result.match_tier != 1
+
+
+def test_a_fractional_quantity_is_not_a_pantry_item_id() -> None:
+    """The end-to-end regression: `1/2 tsp 干辣椒碎` must not reach #1.
+
+    `1` is `Yuzu Tart` in the committed catalog. A bare `1` row in the 食材 tab
+    was the visible symptom; the bug was tier 1 reading a derived name.
+    """
+    result = resolve("1/2 tsp 干辣椒碎", CATALOG)
+    assert result.parsed_name == "干辣椒碎"
+    assert result.pantry_item_id != 1
+    assert result.match_method != "exact_id"
+    assert 1 not in result.candidate_ids
 
 
 @pytest.mark.parametrize("raw", ["[[id:9999]]", "9999", "id:0"])

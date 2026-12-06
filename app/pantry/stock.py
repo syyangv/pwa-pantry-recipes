@@ -163,6 +163,20 @@ TIER_OVERRIDE: Final = 3
 #: to be visible somewhere other than "not in the list".
 StockJoinState = Literal["joined", "override", "unresolved"]
 
+#: The one top-level section this app hides: `# 4 零食`. The number is the
+#: section's own `PantrySection.number`; `CONTEXT.md` defines no Pantry Category
+#: code-to-label mapping, so the title is not consulted. Snacks are not
+#: ingredients, and showing them in the 食材 tab reads as "you can cook with this
+#: bag of chips". A line under this section is not a hit, a miss, or a stock
+#: answer — it is absent from the projection entirely.
+#:
+#: The section is the source of truth rather than the catalog's family-`4` class:
+#: the join's duplicate-name contract must still surface two snack rows when a
+#: test (or a user) writes one under another section, and the live note keeps
+#: snacks under `# 4`. Hiding by class alone would make a family-4 row
+#: unreachable from the one screen that exists to show provenance.
+SNACK_SECTION_NUMBER: Final = "4"
+
 
 def is_unit_row(text: str) -> bool:
     """True for a bare `k/N` unit row, which carries no product identity.
@@ -407,6 +421,12 @@ def join_stock(
     ids: set[int] = set()
 
     for section in sections:
+        if section.number == SNACK_SECTION_NUMBER:
+            # `# 4 零食` is hidden from the stock projection: not a hit, not a
+            # miss, not an `in_stock_ids` entry. A miss here would inflate
+            # `stockUnjoinedCount` on a screen that deliberately does not show
+            # the thing that missed.
+            continue
         for item in section.items:
             if is_unit_row(item.text):
                 # A `k/N` unit carries no product identity; its parent's text is
@@ -415,9 +435,9 @@ def join_stock(
                 continue
             core = normalize_ingredient(item.text)
             key = fold_name(core)
-            names.add(key)
             candidates, tier, state, override_name = _resolve(catalog, key, table)
             if tier == 0:
+                names.add(key)
                 misses.append(
                     StockJoinMiss(
                         text=item.text,
@@ -428,6 +448,7 @@ def join_stock(
                     )
                 )
                 continue
+            names.add(key)
             ids.update(row.id for row in candidates)
             hits.append(
                 StockJoinHit(

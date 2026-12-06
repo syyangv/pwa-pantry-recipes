@@ -211,6 +211,15 @@ TIER_CONFIDENCE: Final[dict[int, float]] = {
     7: 0.6,
 }
 
+#: Entries whose tier-5 `contains` hits must also pass the entry's family
+#: allowlist. `米饭` is the one entry that needs it: its only catalog hit is
+#: `Tuk Tuk Go … Mango Sticky Rice` (#196), a family-`2` protein powder whose
+#: name carries `Rice` as a whole segment, so the segment rule alone admitted it.
+#: Kept as an explicit set rather than applied to every entry, because the
+#: family guard's contract is the synonym tier and a broad tier-5 filter would
+#: make the segment guard's own negative control disappear.
+TIER5_CLASS_CHECKED: Final[frozenset[str]] = frozenset({"米饭"})
+
 #: §9.8 tier 5 demands a normalized form of at least this many characters. One
 #: character is not a name, and two is the shortest real one — `米` is a
 #: Seasoning and reaches tier 7, where a class assumption is the honest answer
@@ -266,11 +275,18 @@ _DELIMITERS: Final = re.compile(r"[ \t\n\r\f\v\u00a0]+")
 #: normalizer already handled, not part of a word.
 _IDEOGRAPH: Final = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3005]")
 _LATIN_LETTER: Final = re.compile(r"[a-z]", re.IGNORECASE)
-#: A Pantry Item id written into a value: `[[id:83]]`, `[[83]]`, `id:83`, `83`.
-#: This is tier 1's entire reason to exist — `CONTEXT.md` defines a Pantry Item
-#: Alias as a *name*, so a user who has learned one id writes it down, and a
-#: renumbered catalog must not turn that override into a different product.
-_WRITTEN_ID: Final = re.compile(r"\A(?:\[\[)?(?:id:)?(?P<number>[0-9]+)(?:\]\])?\Z")
+#: An explicit Pantry Item id, in the two shapes a user may write:
+#: `[[id:83]]` and `id:83`. A bare integer is handled separately, because only a
+#: value that is **entirely** an integer is a written id.
+#:
+#: `[[83]]` is deliberately *not* accepted: it is a wikilink whose target happens
+#: to be digits, and treating it as an override was one half of the `1/2 tsp`
+#: bug. The other half is that a *derived* `parsed_name` is never read here.
+_EXPLICIT_ID: Final = re.compile(
+    r"\A(?:\[\[id:(?P<wikilink>[0-9]+)\]\]|id:(?P<prefix>[0-9]+))\Z",
+    re.IGNORECASE,
+)
+_BARE_ID: Final = re.compile(r"\A[0-9]+\Z")
 
 #: `parse_ingredient_value` recovered no name at all. A hard stop, never a silent
 #: miss: the value was written in a shape the parser does not recognise, which
@@ -603,6 +619,12 @@ def resolve_ingredient(
     # deleting it, because the tier would decline to run at all.
     if core:
         token_pool = _contains_pool(catalog, core, guards)
+        entry = SYNONYM_INDEX.get(fold_name(parsed.parsed_name))
+        if entry is not None and entry.canonical in TIER5_CLASS_CHECKED and guards.category_family:
+            # A name whose only `contains` hit is a prepared product the
+            # lexicon's own allowlist refuses. Kept to the one entry that
+            # measured this false positive; see `TIER5_CLASS_CHECKED`.
+            token_pool = _class_only(token_pool, entry, audit)
         winner = _first_admitted(token_pool, audit)
         if winner is not None:
             return finish(
@@ -736,6 +758,30 @@ def _contains_pool(
             _Hit(row=row, admitted=admitted, relation="token_contains") for row in rows
         )
     return tuple(sorted(hits, key=lambda hit: hit.row.id))
+
+
+def _class_only(
+    pool: tuple[_Hit, ...], entry: SynonymEntry, audit: _Audit
+) -> tuple[_Hit, ...]:
+    """Tier 5's family guard, for a name the closed lexicon already knows.
+
+    Same two rules as `_family_filter`, but on the `contains` pool and without
+    the single-class vote: a row outside the entry's `families` is refused with
+    `category_family`, a row the segment rule refused keeps `segment_boundary`,
+    and only rows that pass both are returned. The single-class rule is a
+    property of *choosing* an identity on tier 6, not of admitting a tier-5
+    equality/token hit, so it is not repeated here.
+    """
+    kept: list[_Hit] = []
+    for hit in pool:
+        on_class = entry.allows(hit.row.family)
+        if not on_class:
+            audit.note(hit.row, hit.relation, "category_family")
+        if not hit.admitted:
+            audit.note(hit.row, hit.relation, "segment_boundary")
+        if on_class and hit.admitted:
+            kept.append(hit)
+    return tuple(kept)
 
 
 # --- tier 6 -----------------------------------------------------------------
@@ -1052,17 +1098,20 @@ def _core_of(parsed: ParsedIngredient) -> str:
 def _written_id(parsed: ParsedIngredient) -> int | None:
     """The Pantry Item id a value spells out, or `None`.
 
-    Read from `raw` and `parsed_name` both, because `[[id:83]]` reaches the
-    parser as a wikilink whose target is `id:83` while a bare `83` is a `bare`
-    value whose name *is* the digits. Only a number that is live in `by_id` at
-    this call is ever returned, so a stale or mistyped id is simply not tier 1.
+    **Read from `raw` only, and only in an explicit shape.** `[[id:83]]` and
+    `id:83` say "this is an id"; a bare `83` says it only when it is the entire
+    value. `parsed_name` is deliberately not consulted: it is a *derived* name,
+    and the parser's alt-pair split once turned `1/2 tsp 干辣椒碎` into the name
+    `1`, which tier 1 then read as `Yuzu Tart` (#1). A value the parser derived
+    is never a statement that a Pantry Item id was meant.
     """
-    for value in (parsed.raw, parsed.parsed_name):
-        if value is None:
-            continue
-        found = _WRITTEN_ID.match(value.strip())
-        if found is not None:
-            return int(found.group("number"))
+    raw = parsed.raw.strip()
+    explicit = _EXPLICIT_ID.match(raw)
+    if explicit is not None:
+        number = explicit.group("wikilink") or explicit.group("prefix")
+        return int(number)
+    if _BARE_ID.match(raw):
+        return int(raw)
     return None
 
 

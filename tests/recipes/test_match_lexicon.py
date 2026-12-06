@@ -75,8 +75,8 @@ SPEC_STAPLES: Final[tuple[str, ...]] = (
 #: between "reachable" and "not reachable" without failing here.
 REVIEWED_UNREACHABLE_ENTRIES: Final[tuple[str, ...]] = (
     "Arugula", "Baby Chinese Cabbage", "Basil", "Black Fungus", "Cabbage",
-    "Chicken Thigh", "focaccia", "Ginger", "Lemon", "Lime", "Potato", "Rice",
-    "Shiitake", "Shishito", "Stracciatella", "Sweet Potato", "Tomato",
+    "Chicken Thigh", "focaccia", "Ginger", "Lemon", "Lime", "Potato", "米饭",
+    "Sesame Oil", "Shiitake", "Shishito", "Stracciatella", "Sweet Potato", "Tomato",
 )
 #: §9.9's `class_suffixes`, verbatim.
 SPEC_CLASS_SUFFIXES: Final[tuple[str, ...]] = (
@@ -97,6 +97,11 @@ SPEC_LATIN_NAMES: Final[frozenset[str]] = frozenset(
 
 REVIEWED_LATIN_NAMES: Final = SPEC_LATIN_NAMES | {
     "clams", "Eggs", "Matcha Green Tea Powder", "Scallion",
+    # Catalog-driven additions from the 2026-12 lexicon pass: the two Sesame
+    # entries are separate foods, the chicken cuts name the catalog's own
+    # segments, and the cabbage row is `新鲜大白菜`.
+    "Breast", "Chicken Breast", "Fresh Chinese Cabbage", "Sesame Oil",
+    "Sesame Seed", "Sesame Seeds", "Thighs",
 }
 
 
@@ -622,18 +627,19 @@ def test_every_synonym_entry_names_a_food_class_the_catalog_actually_has() -> No
         for entry in SYNONYMS
         if not reachable.get(entry.canonical, set()) & set(entry.families)
     )
-    # 15 of the 32 entries can reach a row whose Pantry Category family their own
-    # allowlist admits. 16 of the other 17 name foods the user has never bought —
+    # 19 of the 36 entries can reach a row whose Pantry Category family their own
+    # allowlist admits. 17 of the other 18 name foods the user has never bought —
     # a curated list restricted to what is already in a 178-row catalog would not
-    # be curated at all — and the seventeenth is `Potato`, which reaches a row and
-    # is refused on class: `好丽友 呀!土豆 薯条` (62) is family `4`. Pinned as a
+    # be curated at all — and the eighteenth is `Potato`, which reaches a row and
+    # is refused on class: `好丽友 呀!土豆 薯条` (62) is family `4`. `米饭` is the
+    # narrow Rice entry: #196 is family `2` and is refused on class. Pinned as a
     # reviewed set so a family-code typo, which would silently move an entry
     # between the two halves, fails here.
     assert set(dead) == set(REVIEWED_UNREACHABLE_ENTRIES), (
         f"newly unreachable: {sorted(set(dead) - set(REVIEWED_UNREACHABLE_ENTRIES))}; "
         f"newly reachable: {sorted(set(REVIEWED_UNREACHABLE_ENTRIES) - set(dead))}"
     )
-    assert len(reachable) == 16, sorted(reachable)
+    assert len(reachable) == 19, sorted(reachable)
     for canonical, families in reachable.items():
         if canonical in REVIEWED_UNREACHABLE_ENTRIES:
             continue

@@ -786,7 +786,7 @@ def test_the_must_not_match_refusals_are_exactly_the_frozen_ones(
                     c["pantryItemId"] for c in slot["candidates"] if c["rejectedBy"]
                 }
                 assert refused_ids.isdisjoint({slot["pantryItemId"]}), slot
-    assert len(refused) == 19
+    assert len(refused) == 15
 
 
 def test_deleting_either_guard_would_change_what_this_fixture_records(
@@ -836,9 +836,11 @@ def test_deleting_either_guard_would_change_what_this_fixture_records(
         "reasons are recorded and not only the id"
     )
     assert without_family.candidate(154).rejected_by == ()  # type: ignore[union-attr]
-    # Four more `材料` slots lose a recorded refusal with the guard off, and three
-    # `调料` slots do — 8 slots in total whose audit trail the fixture freezes.
-    for raw in ("🥚", "🧄", "芝麻", "芝麻油"):
+    # Four more `材料` slots lose a recorded refusal with the guard off, and two
+    # `调料` slots do — 6 slots in total whose audit trail the fixture freezes.
+    # `芝麻油` is no longer one of them: it is its own Sesame Oil entry now and
+    # reaches no catalog row at all, so there is no refusal to lose.
+    for raw in ("🥚", "🧄", "芝麻"):
         without = resolve_ingredient(
             parse_ingredient_value(raw),
             None,

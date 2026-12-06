@@ -538,55 +538,7 @@
         },
         {
           "candidateItemIds": [],
-          "candidates": [
-            {
-              "canonicalName": "臻品德 芝麻酱烧饼 10只入 1.54 磅",
-              "family": "1.2",
-              "pantryCategory": "1.2s",
-              "pantryItemId": 20,
-              "reason": "category_family",
-              "rejectedBy": [
-                "category_family",
-                "segment_boundary"
-              ],
-              "relation": "synonym_token"
-            },
-            {
-              "canonicalName": "好丽友 高笑美芝麻饼干 216 克",
-              "family": "4",
-              "pantryCategory": "4",
-              "pantryItemId": 25,
-              "reason": "category_family",
-              "rejectedBy": [
-                "category_family",
-                "segment_boundary"
-              ],
-              "relation": "synonym_token"
-            },
-            {
-              "canonicalName": "思念 黑芝麻开心果玉汤圆 冷冻 200 克",
-              "family": "1.2",
-              "pantryCategory": "1.2d",
-              "pantryItemId": 66,
-              "reason": "category_family",
-              "rejectedBy": [
-                "category_family",
-                "segment_boundary"
-              ],
-              "relation": "synonym_token"
-            },
-            {
-              "canonicalName": "芝麻烧饼",
-              "family": "1.1",
-              "pantryCategory": "1.1",
-              "pantryItemId": 102,
-              "reason": "segment_boundary",
-              "rejectedBy": [
-                "segment_boundary"
-              ],
-              "relation": "synonym_token"
-            }
-          ],
+          "candidates": [],
           "confidence": 0.6,
           "index": 5,
           "matchMethod": "staples",
@@ -831,55 +783,7 @@
         },
         {
           "candidateItemIds": [],
-          "candidates": [
-            {
-              "canonicalName": "臻品德 芝麻酱烧饼 10只入 1.54 磅",
-              "family": "1.2",
-              "pantryCategory": "1.2s",
-              "pantryItemId": 20,
-              "reason": "category_family",
-              "rejectedBy": [
-                "category_family",
-                "segment_boundary"
-              ],
-              "relation": "synonym_token"
-            },
-            {
-              "canonicalName": "好丽友 高笑美芝麻饼干 216 克",
-              "family": "4",
-              "pantryCategory": "4",
-              "pantryItemId": 25,
-              "reason": "category_family",
-              "rejectedBy": [
-                "category_family",
-                "segment_boundary"
-              ],
-              "relation": "synonym_token"
-            },
-            {
-              "canonicalName": "思念 黑芝麻开心果玉汤圆 冷冻 200 克",
-              "family": "1.2",
-              "pantryCategory": "1.2d",
-              "pantryItemId": 66,
-              "reason": "category_family",
-              "rejectedBy": [
-                "category_family",
-                "segment_boundary"
-              ],
-              "relation": "synonym_token"
-            },
-            {
-              "canonicalName": "芝麻烧饼",
-              "family": "1.1",
-              "pantryCategory": "1.1",
-              "pantryItemId": 102,
-              "reason": "segment_boundary",
-              "rejectedBy": [
-                "segment_boundary"
-              ],
-              "relation": "synonym_token"
-            }
-          ],
+          "candidates": [],
           "confidence": 0.6,
           "index": 3,
           "matchMethod": "staples",
@@ -1753,55 +1657,7 @@
         },
         {
           "candidateItemIds": [],
-          "candidates": [
-            {
-              "canonicalName": "臻品德 芝麻酱烧饼 10只入 1.54 磅",
-              "family": "1.2",
-              "pantryCategory": "1.2s",
-              "pantryItemId": 20,
-              "reason": "category_family",
-              "rejectedBy": [
-                "category_family",
-                "segment_boundary"
-              ],
-              "relation": "synonym_token"
-            },
-            {
-              "canonicalName": "好丽友 高笑美芝麻饼干 216 克",
-              "family": "4",
-              "pantryCategory": "4",
-              "pantryItemId": 25,
-              "reason": "category_family",
-              "rejectedBy": [
-                "category_family",
-                "segment_boundary"
-              ],
-              "relation": "synonym_token"
-            },
-            {
-              "canonicalName": "思念 黑芝麻开心果玉汤圆 冷冻 200 克",
-              "family": "1.2",
-              "pantryCategory": "1.2d",
-              "pantryItemId": 66,
-              "reason": "category_family",
-              "rejectedBy": [
-                "category_family",
-                "segment_boundary"
-              ],
-              "relation": "synonym_token"
-            },
-            {
-              "canonicalName": "芝麻烧饼",
-              "family": "1.1",
-              "pantryCategory": "1.1",
-              "pantryItemId": 102,
-              "reason": "segment_boundary",
-              "rejectedBy": [
-                "segment_boundary"
-              ],
-              "relation": "synonym_token"
-            }
-          ],
+          "candidates": [],
           "confidence": 0.6,
           "index": 2,
           "matchMethod": "staples",
