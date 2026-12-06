@@ -199,6 +199,7 @@ _INSERT_SLOT: Final = (
 #: to prevent. `tests/mapping/test_store.py` asserts all three absences.
 _UPDATE_SLOT: Final = (
     "UPDATE ingredient_mappings SET"
+    " parsed_name = ?, parse_method = ?,"
     " match_method = ?, match_tier = ?, pantry_item_id = ?, confidence = ?,"
     f" candidates_json = ?, updated_at = {_STAMP}"
     " WHERE recipe_note = ? AND ingredient_index = ?"
@@ -210,6 +211,7 @@ _UPDATE_SLOT: Final = (
 #: schema's own "no tier, no claim" encoding, shared with `manual`.
 _UPDATE_SLOT_CONFLICT: Final = (
     "UPDATE ingredient_mappings SET"
+    " parsed_name = ?, parse_method = ?,"
     " match_method = 'unresolved', match_tier = 0, pantry_item_id = NULL,"
     " confidence = 0.0, candidates_json = ?,"
     f" updated_at = {_STAMP}"
@@ -470,12 +472,13 @@ class _Slot:
 
     @property
     def resolution(self) -> tuple[MappingMethod, int, int | None, float, str]:
-        """The five fields a pass may change, in one comparable tuple.
+        """The five resolution fields a pass may change, in one comparable tuple.
 
-        This tuple is what `updated_at` is gated on: an unchanged resolution is
-        not written, so `updated_at` honestly means "when this row's resolution
-        last changed" rather than "when a pass last walked over it" — which is
-        what makes a second pass idempotent down to the timestamp.
+        `_write_slot` compares this **together with** `parsed_name` /
+        `parse_method`, because a parser fix must reach an existing row even when
+        its id did not move. A second pass over an unchanged row writes nothing,
+        so `updated_at` honestly means "when this row last changed" and a pass
+        stays idempotent down to the timestamp.
         """
         return (
             self.match_method,
@@ -712,18 +715,26 @@ class IngredientMappingStore:
         recipes' mappings over one duplicated `材料`, which is what the user
         rejected.
         """
-        result = resolve_ingredient(
-            parse_ingredient_value(slot.raw_value), None, catalog, source=_SLOT_SOURCE
-        )
-        proposed: tuple[MappingMethod, int, int | None, float, str] = (
+        parsed = parse_ingredient_value(slot.raw_value)
+        result = resolve_ingredient(parsed, None, catalog, source=_SLOT_SOURCE)
+        proposed: tuple[
+            str | None, ParseMethod, MappingMethod, int, int | None, float, str
+        ] = (
+            result.parsed_name,
+            result.parse_method,
             cast("MappingMethod", result.match_method),
             result.match_tier,
             result.pantry_item_id,
             result.confidence,
             _candidate_json(result.candidates),
         )
+        # Provenance and resolution are one write. `ensure_rows` leaves an
+        # existing row's parse alone, so a parser fix reaches the table only
+        # here; gating on `.resolution` alone would leave `鸡蛋 1个` stored as a
+        # name forever, even though the ladder now reads it as `鸡蛋`.
+        current = (slot.parsed_name, slot.parse_method, *slot.resolution)
         downgraded = False
-        if proposed != slot.resolution:
+        if proposed != current:
             try:
                 await conn.execute(
                     _UPDATE_SLOT,
@@ -791,9 +802,20 @@ class IngredientMappingStore:
             reason=DUPLICATE_SLOT_CONFLICT,
         )
         recovery = _candidate_json((record,))
-        if recovery != slot.candidates_json:
+        provenance_changed = (result.parsed_name, result.parse_method) != (
+            slot.parsed_name,
+            slot.parse_method,
+        )
+        if provenance_changed or recovery != slot.candidates_json:
             await conn.execute(
-                _UPDATE_SLOT_CONFLICT, (recovery, slot.recipe_note, slot.ingredient_index)
+                _UPDATE_SLOT_CONFLICT,
+                (
+                    result.parsed_name,
+                    result.parse_method,
+                    recovery,
+                    slot.recipe_note,
+                    slot.ingredient_index,
+                ),
             )
         report.duplicate_slot_conflicts += 1
         report.conflicts = (

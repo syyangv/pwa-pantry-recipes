@@ -270,9 +270,36 @@ def test_ensure_rows_carries_the_shipped_parser_provenance(
     ]
 
 
-def test_ensure_rows_materializes_no_seasoning_slot(
-    store: IngredientMappingStore,
+def test_a_resolve_pass_refreshes_an_existing_rows_parser_provenance(
+    settings: Settings, store: IngredientMappingStore
 ) -> None:
+    """A stored parse that predates a parser fix is re-derived from `raw_value`.
+
+    `ensure_rows` deliberately leaves an existing row's `parsed_name` alone, and
+    its docstring promises that a pass re-derives both provenance fields. That is
+    the only way `鸡蛋 1个` — stored by the pre-P1 parser as the whole string —
+    becomes `鸡蛋` after the deploy, without a manual database edit. The
+    resolution fields are unchanged here (the committed catalog has no #230), so
+    this also proves the write is gated on provenance, not only on resolution.
+    """
+    note = _synthetic_note("数量", ("鸡蛋 1个",))
+    _run(lambda: store.ensure_rows([note]))
+    _execute(
+        settings,
+        "UPDATE ingredient_mappings SET parsed_name = ?, parse_method = ?"
+        " WHERE recipe_note = ? AND ingredient_index = ?",
+        ("鸡蛋 1个", "bare", note.note_path, 0),
+    )
+
+    _run(store.resolve_all)
+
+    rows = _rows_for(store, note.note_path)
+    assert rows[0].raw_value == "鸡蛋 1个"
+    assert rows[0].parsed_name == "鸡蛋"
+    assert rows[0].parse_method == "bare"
+
+
+
     # `材料` and `调料` stay apart: the table's `ingredient_index` is a `材料` index
     # and a Seasoning is not an Ingredient. A row for a `调料` slot would give the
     # staples tier a slot to resolve into and inflate the `材料` headline.
