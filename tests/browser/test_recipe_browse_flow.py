@@ -504,6 +504,122 @@ def wait_for_first_headline(page: Page) -> None:
     )
 
 
+@pytest.mark.parametrize(("width", "height"), [(390, 844), (1280, 800)])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_top_tabs_stay_reachable_across_routes(
+    app: LoopbackApp, chromium: Any, width: int, height: int, scheme: str
+) -> None:
+    page, _wire = new_page(chromium, app)
+    try:
+        page.set_viewport_size({"width": width, "height": height})
+        page.emulate_media(color_scheme=scheme)
+        safe_top = safe_bottom = 0
+        if width == 390:
+            cdp = page.context.new_cdp_session(page)
+            try:
+                cdp.send(
+                    "Emulation.setSafeAreaInsetsOverride",
+                    {"insets": {"top": 47, "bottom": 34}},
+                )
+            except sync_api.Error as error:
+                # Older supported Playwright binaries lack this experimental
+                # command; still test the small viewport without a cutout.
+                if "wasn't found" not in str(error):
+                    raise
+            else:
+                safe_top, safe_bottom = 47, 34
+        # Exercise the real update notice, without installing a service worker
+        # or changing the version served in the shell.
+        page.route("**/api/version", lambda route: route.fulfill(json={"version": "v99.0.0"}))
+        page.goto(f"{app.base_url}/#/", wait_until="domcontentloaded")
+        wait_for_rows(page)
+        notice = page.locator("#update-banner")
+        reload_button = notice.get_by_role("button", name="Reload")
+        reload_button.wait_for()
+
+        nav = page.get_by_role("navigation", name="主导航")
+        home = nav.get_by_role("link", name="菜谱", exact=True)
+        pantry = nav.get_by_role("link", name="食材", exact=True)
+        more = nav.get_by_role("button", name="更多", exact=True)
+        assert home.get_attribute("aria-current") == "page"
+
+        def assert_top_bar() -> float:
+            box = nav.bounding_box()
+            assert box is not None and (box["x"], box["y"], box["width"]) == (0, 0, width)
+            assert nav.evaluate("(nav) => getComputedStyle(nav).position") == "sticky"
+            assert page.evaluate("document.documentElement.scrollWidth") == width
+            assert page.locator("#app-root").evaluate("(el) => el.scrollWidth === el.clientWidth")
+            return box["height"]
+
+        bar_bottom = assert_top_bar()
+        assert page.evaluate(
+            "parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)"
+        ) == bar_bottom
+        assert notice.bounding_box()["y"] >= bar_bottom
+        assert page.locator("#app-root").evaluate("(el) => getComputedStyle(el).paddingBottom") == (
+            f"{16 + safe_bottom}px"
+        )
+        # The real awake event already fired; exercise the cold-start overlay's
+        # geometry without trying to restart the one-shot wake lifecycle.
+        page.evaluate("""() => {
+            const banner = document.createElement('div');
+            banner.className = 'waking-banner';
+            banner.textContent = 'Connecting to pantry…';
+            document.body.append(banner);
+        }""")
+        waking = page.locator(".waking-banner")
+        wake_box = waking.bounding_box()
+        assert wake_box["y"] >= bar_bottom
+        assert wake_box["y"] + wake_box["height"] == height
+        waking.evaluate("(el) => el.remove()")
+        for control in (home, pantry, more):
+            target = control.bounding_box()
+            assert target["width"] >= 44 and target["height"] >= 44
+            assert target["y"] >= safe_top
+            page.keyboard.press("Tab")
+            assert control.evaluate("(el) => el === document.activeElement")
+            assert control.evaluate("(el) => getComputedStyle(el).outlineStyle !== 'none'")
+        page.keyboard.press("Tab")
+        assert reload_button.evaluate("(el) => el === document.activeElement")
+
+        scroll_target = page.evaluate(
+            "Math.min(450, document.documentElement.scrollHeight - window.innerHeight)"
+        )
+        assert scroll_target > 0, "the fixture must actually scroll to prove stickiness"
+        page.evaluate("(top) => window.scrollTo(0, top)", scroll_target)
+        wait_for_scroll(page, scroll_target)
+        assert assert_top_bar() == bar_bottom
+        more.click()
+        assert more.get_attribute("aria-expanded") == "true"
+        menu = page.locator("#more-sheet")
+        menu_box = menu.bounding_box()
+        assert menu_box["y"] >= bar_bottom
+        assert menu_box["y"] + menu_box["height"] <= height
+        page.keyboard.press("Tab")
+        shortlists = menu.get_by_role("link", name="清单")
+        sync_api.expect(shortlists).to_be_focused()
+        page.keyboard.press("Enter")
+        menu.wait_for(state="hidden")
+        sync_api.expect(more).to_have_attribute("aria-current", "page")
+
+        pantry.click()
+        sync_api.expect(pantry).to_have_attribute("aria-current", "page")
+        page.locator('[data-view="pantry"]').wait_for()
+        assert assert_top_bar() == bar_bottom
+        home.click()
+        wait_for_rows(page)
+        assert home.get_attribute("aria-current") == "page"
+        page.locator('[data-role="recipe-link"]').first.click()
+        detail_back = page.locator('[data-view="recipe"]').get_by_role("button", name="返回")
+        detail_back.wait_for()
+        wait_for_scroll(page, 0)
+        assert detail_back.bounding_box()["y"] >= bar_bottom
+        assert nav.locator('[aria-current="page"]').count() == 0
+        assert assert_top_bar() == bar_bottom
+    finally:
+        page.context.close()
+
+
 def rendered_rows(page: Page) -> list[dict[str, Any]]:
     """The list exactly as painted: one record per row, in DOM order."""
     rows: list[dict[str, Any]] = page.evaluate(

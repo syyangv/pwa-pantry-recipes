@@ -35,7 +35,6 @@ register('./app-version-hook.mjs', import.meta.url);
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SHELL = readFileSync(join(REPO_ROOT, 'app', 'static', 'index.html'), 'utf8');
 const STYLES = readFileSync(join(REPO_ROOT, 'app', 'static', 'css', 'styles.css'), 'utf8');
-const TOKENS = readFileSync(join(REPO_ROOT, 'app', 'static', 'css', 'tokens.css'), 'utf8');
 
 const { ALL_TAB_KEYS, MORE_KEY, TABS, MORE_LINKS, initTabbar, isMoreView, tabKeyForView } =
   await import('../../app/static/js/tabbar.js');
@@ -91,17 +90,12 @@ test('the tab hrefs are the routes the router table actually has', async () => {
   );
 });
 
-test('the tab bar is OUTSIDE #app-root, which the router clears on navigation', () => {
-  const rootIndex = SHELL.indexOf('id="app-root"');
-  const navIndex = SHELL.indexOf('id="tabbar"');
-  assert.ok(rootIndex > -1 && navIndex > -1, 'the shell is missing one of the two');
-  // A bar inside the content root is wiped by `render()`'s `host.textContent =
-  // ''` on the first navigation, which is the bug this placement exists to
-  // avoid — so this is asserted on the markup rather than left to review.
-  assert.ok(navIndex > rootIndex, 'the tab bar must come after #app-root, not inside it');
-  // The closing tag has to come after the opening one, or `navIndex` is inside a
-  // subtree the router owns and the assertion above proves nothing.
-  assert.ok(SHELL.indexOf('</main>') < navIndex, 'the tab bar is not after </main>');
+test('the tab bar is first in the shell, outside the router-owned subtree', () => {
+  assert.match(SHELL, /<body>\s*(?:<!--[\s\S]*?-->\s*)?<nav\b[^>]*id="tabbar"/);
+  const nav = SHELL.match(/<nav\b[^>]*id="tabbar"[\s\S]*?<\/nav>/)?.[0];
+  assert.match(nav, /data-tab="more"[\s\S]*id="more-sheet"/);
+  assert.ok(SHELL.indexOf('</nav>') < SHELL.indexOf('<header'));
+  assert.ok(SHELL.indexOf('</nav>') < SHELL.indexOf('id="app-root"'));
 });
 
 test('the 更多 sheet keeps the vendored .form-sheet class the F18 busy-guard looks for', () => {
@@ -112,16 +106,16 @@ test('the 更多 sheet keeps the vendored .form-sheet class the F18 busy-guard l
   assert.match(SHELL, /id="more-sheet"[^>]*\bhidden\b/);
 });
 
-test('the tab bar clears the home indicator, and the content clears the bar', () => {
-  // A fixed bar does not displace content, so this sum is what keeps the last
-  // row of a list reachable. Asserted on the CSS because a bar that renders
-  // correctly and covers the last row still fails the user.
-  assert.match(TOKENS, /--tabbar-h: \d+px;/);
-  assert.match(STYLES, /\.tabbar \{[^}]*position: fixed;/);
-  assert.match(STYLES, /\.tabbar \{[^}]*padding: [^;]*env\(safe-area-inset-bottom/);
+test('sticky navigation owns the top safe area; content only clears the home indicator', () => {
+  const rule = STYLES.match(/\.tabbar \{([^}]*)\}/)?.[1];
+  assert.match(rule, /position: sticky;/);
+  assert.match(rule, /\btop: 0;/);
+  assert.match(rule, /padding-top: [^;]*env\(safe-area-inset-top/);
+  assert.match(rule, /border-bottom:/);
+  assert.doesNotMatch(rule, /(?:^|\s)bottom:/);
   assert.match(
     STYLES,
-    /\.content \{[^}]*padding-bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+ var\(--tabbar-h\)/,
+    /\.content \{[^}]*padding-bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+ 16px\);/,
   );
 });
 

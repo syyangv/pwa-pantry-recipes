@@ -26,7 +26,17 @@
   overflow-x: hidden;
 }
 
+html {
+  --tabs-pad-block: 4px;
+  --tabs-rule: 1px;
+  --tabs-clearance: calc(env(safe-area-inset-top, 0px) + var(--tap-min)
+    + 2 * var(--tabs-pad-block) + var(--tabs-rule));
+  /* Keep focus and scrollIntoView targets clear of the sticky navigation. */
+  scroll-padding-top: var(--tabs-clearance);
+}
+
 body {
+  margin: 0;
   min-height: 100vh;
   /* Option A (2a): dvh after the vh fallback, so an Android address-bar
    * resize cannot produce a viewport taller than the visible one. */
@@ -35,11 +45,7 @@ body {
 
 .content {
   padding: 16px;
-  /* Room for the home indicator AND the fixed tab bar, so the last row of a
-   * list is never behind either. The two are stacked, not alternatives, so this
-   * is the sum of both — dropping `--tabbar-h` here is what puts the last
-   * recipe row under the bar. */
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--tabbar-h) + 16px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
 }
 
 .banners {
@@ -61,36 +67,20 @@ body {
   display: none;
 }
 
-/* --- The tab bar ----------------------------------------------------------
- * TWO TABS: 菜谱 (what can I cook) and 食材 (what I have, and what it makes).
- * The other three routes live behind 更多, so a tab bar that stayed at two
- * entries did not have to delete anything — `#/shortlists`, `#/settings` and
- * `#/provenance` are unchanged routes with unchanged views.
- *
- * `position: fixed` on `<body>`-level markup. The vendored `.bottom-bar` is a
- * one-line FRAGMENT (`bottom: …`, nothing else), not a component, so it is
- * composed here rather than forked: this rule is the whole bar.
- *
- * TRAP, and it is the one that ships: a fixed bar does not displace content, so
- * `.content` above pads itself by `--tabbar-h` + the bottom inset. Without that
- * sum the last recipe row sits UNDER the bar and no amount of bar styling makes
- * it reachable.
- *
- * `env(safe-area-inset-bottom)` goes on the BAR's padding, not on `bottom`, so
- * the home indicator is covered by the bar's own surface instead of by a gap
- * through which the page scrolls. */
+/* The body-level bar sticks to the viewport, not #app-root's overflow box.
+ * Its safe-area padding paints under the status bar; the title scrolls away. */
 .tabbar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: sticky;
+  top: 0;
   z-index: 20;
   display: flex;
   align-items: stretch;
-  gap: 4px;
-  padding: 4px 8px calc(env(safe-area-inset-bottom, 0px) + 4px);
+  gap: var(--tap-gap);
+  padding: var(--tabs-pad-block) max(8px, env(safe-area-inset-right, 0px))
+    var(--tabs-pad-block) max(8px, env(safe-area-inset-left, 0px));
+  padding-top: calc(env(safe-area-inset-top, 0px) + var(--tabs-pad-block));
   background: var(--bg-elev);
-  border-top: 1px solid var(--border);
+  border-bottom: var(--tabs-rule) solid var(--border);
 }
 
 /* One band, and the band is the target: the label is centred inside it rather
@@ -98,6 +88,7 @@ body {
  * whose hit area is its glyph is the classic too-small-target bug, and the
  * vendored 44px minimum (`button, a` in pwa.css) is a MINIMUM, not a layout. */
 .tabbar__tab {
+  box-sizing: border-box;
   flex: 1 1 0;
   display: flex;
   align-items: center;
@@ -128,21 +119,20 @@ body {
   font-weight: 600;
 }
 
-/* The 更多 sheet: a fixed card sitting directly ON the bar, not a full-screen
- * modal — a menu of three routes does not deserve a scrim, and a scrim would
- * need its own dismiss handling for no gain.
- *
+/* Anchor 更多 to the actual bottom of the sticky bar, including the inset.
  * It keeps the vendored `.form-sheet` CLASS on purpose, for `main.js`'s
  * `isModalOpen()`: that function is F18 §4e's busy-guard and it looks for
  * `.form-sheet:not([hidden])`, so an open menu blocks a forced Service Worker
  * reload exactly like the recipe view's date picker does. Dropping the class
  * would silently opt this menu out of that guard. */
 .more-sheet {
-  position: fixed;
-  left: 8px;
-  right: 8px;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px);
-  z-index: 20;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  box-sizing: border-box;
+  max-height: calc(100dvh - var(--tabs-clearance) - env(safe-area-inset-bottom, 0px) - 16px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--tap-gap);
@@ -173,6 +163,12 @@ body {
   background: var(--skeleton);
 }
 
+.tabbar__tab:focus-visible,
+.more-sheet__link:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
+}
+
 /* --- Banners ------------------------------------------------------------
  * The shell HTML already names `.banner .banner-notice` and
  * `.banner .banner-error`; these are the two paints. A banner is an
@@ -199,26 +195,22 @@ body {
   color: var(--fg-muted);
 }
 
-/* --- The top bar ----------------------------------------------------------
- * 2e: a top overlay MUST add env(safe-area-inset-top) or its content sits
- * under the Dynamic Island — invisible in a desktop browser and in Playwright
- * without device emulation, which is exactly why it is easy to ship wrong.
- * The vendored `.navbar` already does this for a FIXED bar; this shell uses a
- * sticky one (`.sticky-header`), so the rule belongs here. */
-.sticky-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  padding-top: env(safe-area-inset-top, 0px);
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
+/* The vendored cold-start overlay is out of flow. Keep it off the tabs;
+ * update and route notices above are already in flow under the title. */
+.waking-banner {
+  top: auto;
+  bottom: 0;
+  padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 8px);
 }
 
+/* --- The title bar ------------------------------------------------------- */
 .topbar {
   display: flex;
   align-items: flex-end;
   gap: var(--gap);
   padding: 10px 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
 }
 
 .hero {
