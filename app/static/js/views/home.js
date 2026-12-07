@@ -235,7 +235,11 @@ export function mount(root) {
   const banner = el('div', { dataset: { role: 'banner' } });
   const body = el('div', { dataset: { role: 'body' } }, [loadingState('正在读菜谱和库存…')]);
   const indicator = pullIndicator();
-  const panel = el('section', { class: 'panel', dataset: { view: 'home' } }, [
+  // ONE card, the same surface the 食材 tab uses (#568/#608): `.panel--flush`
+  // drops the card padding so the flat `.recipe-row` bands can run edge to
+  // edge with a hairline between them, and `.recipe-grid` inside is a plain
+  // wrapper. Two surfaces is what drew the box-inside-a-box frame.
+  const panel = el('section', { class: 'panel panel--flush', dataset: { view: 'home' } }, [
     indicator,
     el('h2', { text: '今天能做什么' }),
     banner,

@@ -1098,47 +1098,87 @@ code {
   padding-top: 0.4rem;
 }
 
-/* --- The recipe list, compact ---------------------------------------------
- * #591: the 菜谱 tab was sparse. Same single-layer rhythm as the 食材 card
- * (#568) and the recipe detail (#588), scoped to `.panel[data-view='home']` so
- * those views, 更多 and 溯源 keep their own spacing and the shared `.chip-row`
- * and `.recipe-row` base rules are untouched.
+/* --- The recipe list, flat ------------------------------------------------
+ * #608: the 菜谱 tab wore the same box-inside-a-box frame the 食材 tab shed in
+ * #568 — the panel was a card and every `.recipe-row` was a second bordered,
+ * filled box inside it (`--bg` on an elevated `--bg-elev` panel, so the inner
+ * box was visible in both themes). One surface now: `.panel--flush` (shared
+ * with 食材) is the only card, the heading and meta line sit in its gutter, and
+ * a recipe is a flat band separated by a hairline, exactly like `.ing-row`.
  *
- * Layers, kept apart and each tightened on the BLOCK axis only (the inline
- * gutters are unchanged, so the edges still line up with the other tabs):
- *   1. card padding + heading + meta line   (this panel)
- *   2. the gap between rows                 (.recipe-grid)
- *   3. a row's own padding and inner gaps   (.recipe-row)
- *   4. the chip band                        (.chip-row, tokens scaled)
+ * Everything is scoped to `.panel[data-view='home']`, so 溯源's audit rows, the
+ * recipe detail (`.panel--detail`) and the 食材 card keep their own framing and
+ * the shared `.recipe-row` / `.chip-row` base rules are untouched. Tap targets
+ * do not move: the row's link keeps `min-height: var(--tap-min)` (asserted in
+ * tests/js/scaffold.test.mjs), and the chips are labels, not controls.
  *
- * Tap targets stay: the row's link keeps its 44px hit box (`min-height:
- * var(--tap-min)` on `.recipe-row__link`, untouched), and the chips are labels,
- * not controls, so their 44px band is what is given back. */
+ * The nesting was easy to reintroduce: a background + border + radius on BOTH
+ * the panel and the row is the whole defect. The row override below therefore
+ * clears all three and keeps only a top hairline; the grid gap goes to zero so
+ * the hairlines meet across the 1 / 2 / 3 column layouts. */
 .panel[data-view='home'] {
   --chip-height: 24px;
   --chip-pad-x: 7px;
   --chip-font: 0.78rem;
-  padding: 0.6rem 0.85rem 0.85rem;
 }
 
+/* Same gutter and rhythm as the 食材 card's `.ing-header`, so the two tabs'
+ * left edges line up. */
 .panel[data-view='home'] h2 {
-  margin: 0 0 0.2rem;
+  margin: 0;
+  padding: 0.6rem 0.85rem 0.2rem;
   font-size: 0.95rem;
 }
 
 .panel[data-view='home'] [data-role='meta'] {
-  margin: 0 0 0.5rem;
+  margin: 0;
+  padding: 0 0.85rem 0.5rem;
   font-size: 0.75rem;
   line-height: 1.35;
 }
 
-.panel[data-view='home'] .recipe-grid {
-  gap: 8px;
+.panel[data-view='home'] [data-role='meta']:empty {
+  display: none;
 }
 
+.panel[data-view='home'] [data-role='banner']:not(:empty) {
+  margin: 0;
+  padding: 0 0.85rem 0.6rem;
+}
+
+/* Loading, empty, error and the fail-closed 503 are notes inside the card,
+ * not cards of their own. The rows are excluded because they carry their own
+ * inline gutter. */
+.panel[data-view='home'] [data-role='body'] > :not(.recipe-grid):not([data-role='list']) {
+  margin: 0;
+  padding: 0.5rem 0.85rem 0.85rem;
+}
+
+/* `.panel--flush`'s shared body rule puts non-list children in a gutter (it
+ * knows the 食材 `.ing-list`). The recipe list is the opposite: it must reach
+ * the card edge so its hairlines do. Without this reset the grid/list wrapper
+ * inherits that pantry gutter and every row is inset one more time. */
+.panel[data-view='home'] [data-role='body'] > :is(.recipe-grid, [data-role='list']) {
+  margin: 0;
+  padding: 0;
+}
+
+/* No gap: adjacent bands' hairlines meet, and in a 2/3-column layout the
+ * per-cell top borders line up into one rule across the row. */
+.panel[data-view='home'] .recipe-grid {
+  gap: 0;
+}
+
+/* A flat row: no border box, no fill, no radius. The top hairline is the only
+ * separator, the same device `.ing-row` uses, and it also draws the rule under
+ * the header/meta block above the first band. */
 .panel[data-view='home'] .recipe-row {
   gap: 2px;
-  padding: 6px 10px 8px;
+  padding: 0.45rem 0.85rem 0.55rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
 }
 
 /* The link is the row's tap target, so it keeps `--tap-min`; only the gap
@@ -1163,6 +1203,10 @@ code {
   padding-bottom: 0;
 }
 
+/* The 厨房技巧 divider is a section header, not a card: same inline gutter as
+ * the rows, plus the hairline that separates it from the dishes above. */
 .panel[data-view='home'] .list-section {
-  margin: 0.7rem 0 0.3rem;
+  margin: 0;
+  padding: 0.7rem 0.85rem 0.3rem;
+  border-top: 1px solid var(--border);
 }

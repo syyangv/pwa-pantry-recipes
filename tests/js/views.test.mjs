@@ -631,6 +631,42 @@ test('the rendered order is logic/sort.js order, computed by logic/sort.js itsel
   dom.restore();
 });
 
+test('the 菜谱 view is ONE card: a flush panel with bare rows, no nested box wrapper', async () => {
+  const dom = install();
+  setResponder((url) =>
+    url.includes('/api/session') ? json(sessionBody()) : json(listPayload([SIX_OF_SIX])),
+  );
+  const unmount = mountHome(dom.root);
+  await settle();
+
+  const panel = dom.root.querySelector('[data-view="home"]');
+  assert.ok(panel, 'the panel is missing');
+  // The same single surface the 食材 card uses (#568/#608): the panel IS the
+  // card, and `panel--flush` drops its inset so the row hairlines reach the
+  // edges. The CSS that clears the row's border/fill/radius is asserted in
+  // scaffold.test.mjs; this asserts the DOM has no second card to draw.
+  assert.match(panel.className, /\bpanel\b/);
+  assert.match(panel.className, /\bpanel--flush\b/);
+  assert.equal(
+    walk(panel).filter((node) => /\bpanel\b/.test(String(node.className || ''))).length,
+    1,
+    'a nested panel/card is inside the 菜谱 card',
+  );
+  // The grid is a plain wrapper: every child is a row, with no inner card
+  // between the grid and the row.
+  const grid = dom.byData('rows')[0];
+  assert.equal(grid.className, 'recipe-grid');
+  assert.equal(grid.parentNode, dom.byData('body')[0]);
+  for (const child of grid.childNodes) {
+    assert.match(child.className, /^recipe-row\b/, `nested wrapper: ${child.className}`);
+  }
+  // The heading and the meta line are the card's own children, in its gutter.
+  assert.equal(dom.root.querySelector('h2').parentNode, panel);
+  assert.equal(dom.byData('meta')[0].parentNode, panel);
+  unmount();
+  dom.restore();
+});
+
 test('a 0/6 recipe is a first-class row with a full six-name missing list', async () => {
   const dom = install();
   const six = recipe('全缺', [

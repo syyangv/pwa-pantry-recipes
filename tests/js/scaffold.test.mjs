@@ -225,10 +225,11 @@ test('app/static/css adds only domain tokens, never a fork of the baseline', () 
   }
 });
 
-test('the 菜谱 list density (#591) is scoped to its own panel and keeps the tap target', () => {
+test('the 菜谱 list is flat (#608): one flush card, rows with a hairline and no second box', () => {
   const styles = read('css/styles.css');
-  const start = styles.indexOf('/* --- The recipe list, compact');
-  assert.ok(start !== -1, 'the compact-list block is missing');
+  const home = read('js/views/home.js');
+  const start = styles.indexOf('/* --- The recipe list, flat');
+  assert.ok(start !== -1, 'the flat-list block is missing');
   const block = styles.slice(start);
   // Every rule in the block is scoped to the home panel, so 食材, the detail,
   // 更多 and 溯源 keep their own rhythm.
@@ -244,13 +245,40 @@ test('the 菜谱 list density (#591) is scoped to its own panel and keeps the ta
   assert.equal(
     /\.panel\[data-view='home'\] \.recipe-row__link \{[^}]*min-height/.test(block),
     false,
-    'the compact block must not lower the link hit box',
+    'the flat block must not lower the link hit box',
+  );
+  // ONE card: the panel is the card and `panel--flush` is what removes its
+  // padding, so the flat block must not re-add a card inset (which would also
+  // inset the row hairlines and stop the edges lining up with 食材).
+  assert.match(home, /class: 'panel panel--flush', dataset: \{ view: 'home' \}/);
+  assert.equal(
+    /\.panel\[data-view='home'\] \{[^}]*padding:/.test(block),
+    false,
+    'the home panel re-declares padding instead of using panel--flush',
+  );
+  // The row is a flat band: no nested box (border all round, fill, radius) —
+  // only the top hairline that separates it from the row above.
+  const row = block.slice(block.indexOf(".panel[data-view='home'] .recipe-row {"));
+  const rowRule = row.slice(0, row.indexOf('}'));
+  assert.match(rowRule, /border: 0;/);
+  assert.match(rowRule, /border-top: 1px solid var\(--border\)/);
+  assert.match(rowRule, /border-radius: 0;/);
+  assert.match(rowRule, /background: none;/);
+  // No gap, so the per-cell top borders meet across the 1 / 2 / 3 columns.
+  assert.match(block, /\.recipe-grid \{[^}]*gap: 0/);
+  // `.panel--flush`'s shared pantry gutter must not inset the list: without
+  // this reset the row hairlines start 0.85rem inside the card edge.
+  assert.match(
+    block,
+    /\[data-role='body'\] > :is\(\.recipe-grid, \[data-role='list'\]\) \{[^}]*padding: 0;/,
   );
   // Chips wrap instead of scrolling, so no pill is clipped at the card edge.
   assert.match(block, /\.chip-row \{[^}]*flex-wrap: wrap/);
   assert.match(block, /\.chip-row \{[^}]*overflow-x: visible/);
-  // Compaction is on the block axis: the card keeps its inline gutter.
-  assert.match(block, /\.panel\[data-view='home'\] \{[^}]*padding: 0\.6rem 0\.85rem 0\.85rem/);
+  // The heading and meta line keep the 食材 card's inline gutter, so the two
+  // tabs' left edges line up.
+  assert.match(block, /\.panel\[data-view='home'\] h2 \{[^}]*padding: 0\.6rem 0\.85rem/);
+  assert.match(block, /\.panel\[data-view='home'\] \[data-role='meta'\] \{[^}]*padding: 0 0\.85rem/);
 });
 
 test('the shell declares the two hosts main.js writes into', () => {
