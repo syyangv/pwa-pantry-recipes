@@ -21,10 +21,10 @@
  *      only way that can happen.
  *   2. **A row carries the recipe links, and no recipe SCORE.** `found/total`
  *      beside an ingredient would read as "this jar is 3/6 of your dinner".
- *   3. **The in-the-house-but-in-no-recipe row is a row**, with a sentence
- *      instead of links. That case is the half of the inventory a recipe-derived
- *      view cannot produce, and it is the reason this tab is not the recipe list
- *      transposed.
+ *   3. **The in-the-house-but-in-no-recipe row is a row**, with no links and
+ *      no repeated sentence. That case is the half of the inventory a
+ *      recipe-derived view cannot produce, and it is the reason this tab is not
+ *      the recipe list transposed.
  *   4. **A Stock Join miss is a POINTER and never a row.** A miss turned into a
  *      Pantry Item would be a plausible-looking row on a screen whose whole job
  *      is to be believed.
@@ -382,7 +382,7 @@ test('no row prints a recipe SCORE, because that number is the recipe’s', asyn
   }
 });
 
-test('an item in the house that no recipe uses is a row with a sentence, not links', async () => {
+test('an item in the house that no recipe uses is a row with no message and no links', async () => {
   const { dom, unmount, rows } = await render({ recipes: MIXED });
   try {
     const milk = rows.find((node) => node.dataset.id === '90');
@@ -393,9 +393,30 @@ test('an item in the house that no recipe uses is a row with a sentence, not lin
       '365 By Whole Foods Market, Organic 1% Milk');
     assert.doesNotMatch(textOf(milk), /32 Fl Oz/i);
     assert.equal(milk.querySelectorAll('[data-role="recipe-link"]').length, 0);
-    assert.match(textOf(milk.querySelector('[data-role="item-no-recipes"]')), /没有一道用它/);
+    // The row answers by being there; "菜谱里没有一道用它" repeated on every
+    // such row was noise, not information.
+    assert.equal(milk.querySelector('[data-role="item-no-recipes"]'), null);
+    assert.ok(!textOf(milk).includes('菜谱里没有一道用它'));
+    assert.equal(milk.querySelector('.ing-meta'), null, 'an empty meta line is not a message');
     assert.equal(milk.querySelector('[data-role="item-name-source"]'), null);
     assert.ok(!textOf(milk).includes('取自 Pantry.md'));
+  } finally {
+    unmount();
+    dom.restore();
+  }
+});
+
+test('the 食材 tab never prints the redundant no-recipe sentence, and pill rows keep their links', async () => {
+  const { dom, unmount, rows } = await render({ recipes: MIXED });
+  try {
+    assert.equal(dom.root.querySelector('[data-role="item-no-recipes"]'), null);
+    assert.ok(!textOf(dom.root).includes('菜谱里没有一道用它'));
+
+    const greens = rows.find((node) => node.dataset.id === '83');
+    const links = greens.querySelectorAll('[data-role="recipe-link"]');
+    assert.equal(links.length, 1, 'the ingredient a recipe uses must keep its pill');
+    assert.equal(links[0].className, 'ing-recipe ing-recipe--all');
+    assert.equal(textOf(links[0]), '拌空心菜');
   } finally {
     unmount();
     dom.restore();
@@ -481,9 +502,6 @@ test('no row repeats “取自 Pantry.md” — the stock name is the default, n
     for (const row of rows) {
       assert.ok(!textOf(row).includes('取自 Pantry.md'), textOf(row));
     }
-    const milk = rows.find((node) => node.dataset.id === '90');
-    // The meaningful half survives: the no-recipe sentence is still there.
-    assert.match(textOf(milk), /菜谱里没有一道用它/);
   } finally {
     unmount();
     dom.restore();

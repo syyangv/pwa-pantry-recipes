@@ -128,10 +128,9 @@ const RECIPE_AVAILABILITY_LABELS = {
 /** Where the row's name came from, said on the row. See the header note.
  *
  * The stock side is the default and needs no sentence: printing "取自 Pantry.md"
- * on every in-stock row was redundant copy, and it made the meaningful half of
- * the subtitle (`菜谱里写作：…`, `菜谱里没有一道用它`) read as an afterthought.
- * The recipe side keeps its label because it explains why the name is not the
- * user's own pantry text. */
+ * on every in-stock row was redundant copy, and it made the one remaining
+ * subtitle (`菜谱里写作：…`) read as an afterthought. The recipe side keeps its
+ * label because it explains why the name is not the user's own pantry text. */
 export const NAME_SOURCE_LABELS = Object.freeze({
   [NAME_FROM_STOCK]: '',
   [NAME_FROM_RECIPE]: '取自菜谱（Pantry.md 没有对上的行）',
@@ -238,15 +237,6 @@ function itemRow(item) {
           text: '只有调料格在用它',
         })
       : null,
-    // The in-the-house-but-in-no-recipe case, which is the half of the
-    // inventory the recipe-derived side can never produce and the reason this
-    // tab exists at all.
-    item.recipes.length === 0
-      ? el('span', {
-          dataset: { role: 'item-no-recipes' },
-          text: '菜谱里没有一道用它',
-        })
-      : null,
   ].filter(Boolean);
   return el(
     'article',
@@ -274,7 +264,7 @@ function itemRow(item) {
         }),
         el('span', { class: 'ing-name', dataset: { role: 'item-name' }, text: item.name }),
       ]),
-      el('p', { class: 'ing-meta' }, notes),
+      notes.length ? el('p', { class: 'ing-meta' }, notes) : null,
       item.recipes.length ? recipeLinks(item) : null,
     ],
   );

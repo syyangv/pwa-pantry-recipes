@@ -230,12 +230,13 @@ def missing_names(headline: str) -> list[str]:
 
 # --- The synthetic world. Deterministic, committed, and under `tmp_path`. ----
 
-#: Nine catalog rows, so every one of the five buckets is reachable. The last
-#: row carries an `area` and the reader excludes it, which exercises the filter
-#: with the same fixture rather than a second one. `空心菜`, `香菇` and `娃娃菜`
-#: are deliberately ABSENT: the frozen `0/3` and `4/6` forms are about names that
-#: resolve to nothing, and a catalog row for any of them would make those
-#: strings unproducible.
+#: Ten catalog rows, so every one of the five buckets is reachable. The last
+#: two carry a non-food signal: `Shampoo` has an `area` the reader excludes,
+#: and `燕麦` is stocked but used by no recipe, which is the row that proves
+#: the 食材 tab omits the redundant no-recipe sentence. `空心菜`, `香菇` and
+#: `娃娃菜` are deliberately ABSENT: the frozen `0/3` and `4/6` forms are about
+#: names that resolve to nothing, and a catalog row for any of them would make
+#: those strings unproducible.
 CATALOG_ROWS: tuple[tuple[int, str, str, str, str | None], ...] = (
     (1, "番茄", "1.1", "[]", None),
     (2, "鸡蛋", "1.1d", "[]", None),
@@ -246,15 +247,17 @@ CATALOG_ROWS: tuple[tuple[int, str, str, str, str | None], ...] = (
     (7, "李锦记 蒸鱼豉油 14 盎司", "1.1c", "[]", None),
     (8, "Shampoo", "3.1", "[]", "Shampoo"),
     (9, "黄瓜", "1.1", "[]", None),
+    (10, "燕麦", "1.1", "[]", None),
 )
 
-#: Seven open lines (so seven products are `chip--in-stock`), **one** catalog
-#: product with no line at all — `蒸鱼豉油`, which is what makes this fixture able
-#: to prove the stock rule end to end — and one line nothing in the catalog
-#: explains, the `stockUnjoinedCount` of 1, so the header's 库存行没对上 counter
-#: is exercised by the same fixture. The "bought and finished" `[x]` case is NOT
-#: here: `tests/api/test_recipes_api.py` owns it, and mixing the two would make
-#: this fixture's expected headlines harder to read.
+#: Eight open lines (so eight products are `chip--in-stock`, including `燕麦`
+#: which no recipe uses), **one** catalog product with no line at all —
+#: `蒸鱼豉油`, which is what makes this fixture able to prove the stock rule end
+#: to end — and one line nothing in the catalog explains, the
+#: `stockUnjoinedCount` of 1, so the header's 库存行没对上 counter is exercised
+#: by the same fixture. The "bought and finished" `[x]` case is NOT here:
+#: `tests/api/test_recipes_api.py` owns it, and mixing the two would make this
+#: fixture's expected headlines harder to read.
 #:
 #: `豆腐`, `茼蒿` and `黄瓜` are stocked rather than left catalog-only **on
 #: purpose**. Every recipe but one is fully stocked on purpose too, so that the
@@ -276,6 +279,7 @@ PANTRY_NOTE_BYTES = (
     "\n"
     "# 2 干货\n"
     "- [ ] 花生米\n"
+    "- [ ] 燕麦\n"
     "- [ ] 完全不存在的商品\n"
 ).encode()
 
@@ -668,6 +672,27 @@ def test_top_tabs_stay_reachable_across_routes(
         sync_api.expect(pantry_view.locator('[data-role="item-state"]')).to_have_text(
             [""] * pantry_view.locator('[data-role="ingredient"]').count()
         )
+        # The stock-only row (catalog row 10, 燕麦) is in the house and in no
+        # recipe. Its presence is the answer; the old "菜谱里没有一道用它"
+        # sentence repeated the row's own state. Assert BOTH that no such role
+        # exists and that no visible text carries the sentence.
+        stock_only = pantry_view.locator('[data-role="ingredient"][data-recipes="0"]')
+        sync_api.expect(stock_only).to_have_count(1)
+        sync_api.expect(stock_only).to_contain_text("燕麦")
+        sync_api.expect(stock_only).not_to_contain_text("菜谱里没有一道用它")
+        sync_api.expect(pantry_view.locator('[data-role="item-no-recipes"]')).to_have_count(0)
+        sync_api.expect(pantry_view).not_to_contain_text("菜谱里没有一道用它")
+        # The ingredient rows that DO have recipes still paint their colour-coded
+        # pills: catalog row 1 is 番茄, used by recipes in this fixture.
+        tomato = pantry_view.locator('[data-role="ingredient"][data-id="1"]')
+        sync_api.expect(tomato).to_have_count(1)
+        tomato_pill = tomato.locator('[data-role="recipe-link"]').first
+        sync_api.expect(tomato_pill).to_be_visible()
+        assert re.fullmatch(
+            r"ing-recipe ing-recipe--(?:all|partial|none|not-applicable)",
+            tomato_pill.get_attribute("class") or "",
+        ), "a recipe pill lost its colour-coded class"
+        assert tomato_pill.inner_text().strip() != ""
         assert assert_top_bar() == bar_bottom
         home.click()
         wait_for_rows(page, count=row_count)
