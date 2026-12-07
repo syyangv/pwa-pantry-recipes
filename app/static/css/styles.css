@@ -55,20 +55,15 @@ body {
   padding: 0 16px;
 }
 
-.banners:empty {
-  display: none;
-}
-
+/* An empty host must not trigger a flex gap before a real notice. */
+#update-banner:empty,
+#route-notice:empty,
 #app-error:empty {
   display: none;
 }
 
-#route-notice:empty {
-  display: none;
-}
-
 /* The body-level bar sticks to the viewport, not #app-root's overflow box.
- * Its safe-area padding paints under the status bar; the title scrolls away. */
+ * Its safe-area padding paints under the status bar. */
 .tabbar {
   position: sticky;
   top: 0;
@@ -196,36 +191,22 @@ body {
 }
 
 /* The vendored cold-start overlay is out of flow. Keep it off the tabs;
- * update and route notices above are already in flow under the title. */
+ * update and route notices already appear in flow below the tabs. */
 .waking-banner {
   top: auto;
   bottom: 0;
   padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 8px);
 }
 
-/* --- The title bar ------------------------------------------------------- */
-.topbar {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--gap);
-  padding: 10px 16px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-}
-
-.hero {
-  min-width: 0;
-}
-
-.hero-eyebrow {
-  color: var(--fg-muted);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-}
-
-.hero-date {
-  margin: 2px 0 0;
-  font-size: 1.15rem;
+/* Keep the heading for screen readers without reserving a second band. */
+.app-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .panel {
@@ -748,7 +729,7 @@ code {
 }
 
 .version-badge {
-  margin-left: auto;
+  margin-inline: 12px;
   color: var(--fg-muted);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;

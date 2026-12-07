@@ -494,8 +494,8 @@ _WAIT_FOR_FIRST_HEADLINE = """
 """
 
 
-def wait_for_rows(page: Page) -> None:
-    page.wait_for_function(_WAIT_FOR_ROWS, arg=len(EXPECTED_ROWS), timeout=CONTENT_TIMEOUT_MS)
+def wait_for_rows(page: Page, *, count: int = len(EXPECTED_ROWS)) -> None:
+    page.wait_for_function(_WAIT_FOR_ROWS, arg=count, timeout=CONTENT_TIMEOUT_MS)
 
 
 def wait_for_first_headline(page: Page) -> None:
@@ -507,8 +507,15 @@ def wait_for_first_headline(page: Page) -> None:
 @pytest.mark.parametrize(("width", "height"), [(390, 844), (1280, 800)])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_top_tabs_stay_reachable_across_routes(
-    app: LoopbackApp, chromium: Any, width: int, height: int, scheme: str
+    vault: Path, launch_app: Any, chromium: Any, width: int, height: int, scheme: str
 ) -> None:
+    # The compact layout can fit all base rows on desktop. Add real rows to
+    # this test's temporary vault so the stickiness assertion still scrolls.
+    extra_rows = 8
+    for index in range(extra_rows):
+        write_recipe(vault / "vault", f"加长滚动菜谱-{index}", note_bytes(["鸡蛋"], [], None))
+    app = launch_app(vault)
+    row_count = len(EXPECTED_ROWS) + extra_rows
     page, _wire = new_page(chromium, app)
     try:
         page.set_viewport_size({"width": width, "height": height})
@@ -528,14 +535,10 @@ def test_top_tabs_stay_reachable_across_routes(
                     raise
             else:
                 safe_top, safe_bottom = 47, 34
-        # Exercise the real update notice, without installing a service worker
-        # or changing the version served in the shell.
-        page.route("**/api/version", lambda route: route.fulfill(json={"version": "v99.0.0"}))
         page.goto(f"{app.base_url}/#/", wait_until="domcontentloaded")
-        wait_for_rows(page)
+        wait_for_rows(page, count=row_count)
         notice = page.locator("#update-banner")
         reload_button = notice.get_by_role("button", name="Reload")
-        reload_button.wait_for()
 
         nav = page.get_by_role("navigation", name="主导航")
         home = nav.get_by_role("link", name="菜谱", exact=True)
@@ -552,11 +555,27 @@ def test_top_tabs_stay_reachable_across_routes(
             return box["height"]
 
         bar_bottom = assert_top_bar()
+        content = page.get_by_role("main")
+        assert page.title() == "Pantry Recipes"
+        assert page.locator(".topbar").count() == 0
+        assert page.get_by_role("heading", name="Pantry Recipes", level=1).count() == 1
+        assert notice.bounding_box() is None
+        assert content.bounding_box()["y"] == bar_bottom
+        assert page.locator('[data-view="home"]').bounding_box()["y"] == bar_bottom + 16
+
+        # Exercise the real update notice, without installing a service worker
+        # or changing the version served in the shell.
+        page.route("**/api/version", lambda route: route.fulfill(json={"version": "v99.0.0"}))
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        reload_button.wait_for()
+        notice_box = notice.bounding_box()
+        assert notice_box["y"] == bar_bottom
+        assert content.bounding_box()["y"] == notice_box["y"] + notice_box["height"]
+        assert assert_top_bar() == bar_bottom
         assert page.evaluate(
             "parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)"
         ) == bar_bottom
-        assert notice.bounding_box()["y"] >= bar_bottom
-        assert page.locator("#app-root").evaluate("(el) => getComputedStyle(el).paddingBottom") == (
+        assert content.evaluate("(el) => getComputedStyle(el).paddingBottom") == (
             f"{16 + safe_bottom}px"
         )
         # The real awake event already fired; exercise the cold-start overlay's
@@ -595,6 +614,11 @@ def test_top_tabs_stay_reachable_across_routes(
         menu_box = menu.bounding_box()
         assert menu_box["y"] >= bar_bottom
         assert menu_box["y"] + menu_box["height"] <= height
+        badge = menu.locator("#version-badge")
+        sync_api.expect(badge).to_be_visible()
+        sync_api.expect(badge).to_have_text(
+            page.locator('meta[name="app-version"]').get_attribute("content")
+        )
         page.keyboard.press("Tab")
         shortlists = menu.get_by_role("link", name="清单")
         sync_api.expect(shortlists).to_be_focused()
@@ -607,7 +631,7 @@ def test_top_tabs_stay_reachable_across_routes(
         page.locator('[data-view="pantry"]').wait_for()
         assert assert_top_bar() == bar_bottom
         home.click()
-        wait_for_rows(page)
+        wait_for_rows(page, count=row_count)
         assert home.get_attribute("aria-current") == "page"
         page.locator('[data-role="recipe-link"]').first.click()
         detail_back = page.locator('[data-view="recipe"]').get_by_role("button", name="返回")

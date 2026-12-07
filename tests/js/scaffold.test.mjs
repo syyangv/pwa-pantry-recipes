@@ -281,13 +281,16 @@ test('the 菜谱 list is flat (#608): one flush card, rows with a hairline and n
   assert.match(block, /\.panel\[data-view='home'\] \[data-role='meta'\] \{[^}]*padding: 0 0\.85rem/);
 });
 
-test('the shell declares the two hosts main.js writes into', () => {
+test('the shell keeps the app title and declares the hosts main.js writes into', () => {
   // A silent no-op in a view is the failure mode: main.js guards every lookup
   // with `if (!host) return`, so a renamed id is invisible until someone reads
   // the code. The ids are part of the shell contract, so they are asserted.
-  assert.match(index, /id="app-root"/);
+  assert.match(index, /<title>Pantry Recipes<\/title>/);
+  assert.match(index, /<h1\b[^>]*>Pantry Recipes<\/h1>/);
+  assert.match(index, /<main\b[^>]*id="app-root"/);
   assert.match(index, /id="update-banner"/);
   assert.match(index, /id="route-notice"/);
+  assert.match(index, /id="app-error"/);
   assert.match(index, /id="version-badge"/);
   assert.match(mainCode, /getElementById\('route-notice'\)/);
 });

@@ -94,8 +94,14 @@ test('the tab bar is first in the shell, outside the router-owned subtree', () =
   assert.match(SHELL, /<body>\s*(?:<!--[\s\S]*?-->\s*)?<nav\b[^>]*id="tabbar"/);
   const nav = SHELL.match(/<nav\b[^>]*id="tabbar"[\s\S]*?<\/nav>/)?.[0];
   assert.match(nav, /data-tab="more"[\s\S]*id="more-sheet"/);
-  assert.ok(SHELL.indexOf('</nav>') < SHELL.indexOf('<header'));
-  assert.ok(SHELL.indexOf('</nav>') < SHELL.indexOf('id="app-root"'));
+  assert.match(SHELL, /<\/nav>[\s\S]*<main\b[^>]*id="app-root"/);
+});
+
+test('the shell has no title band and the version badge lives in 更多', () => {
+  assert.doesNotMatch(SHELL, /\btopbar\b|hero-(?:eyebrow|date)/);
+  assert.doesNotMatch(STYLES, /\.(?:topbar|hero|hero-eyebrow|hero-date)\b/);
+  const sheet = SHELL.match(/<div id="more-sheet"[^>]*>[\s\S]*?<\/div>/)?.[0];
+  assert.match(sheet, /<span id="version-badge"[^>]*\bhidden\b/);
 });
 
 test('the 更多 sheet keeps the vendored .form-sheet class the F18 busy-guard looks for', () => {
