@@ -112,8 +112,7 @@ FROZEN_RECIPE_NAMES: Final[tuple[str, ...]] = (
     "茶碗蒸",
 )
 #: The folder's own table of contents: frozen alongside them, and none of them.
-#: `_is_recipe_note` rejects it twice over — no `材料`/`调料` key, and a basename
-#: equal to the folder's own name.
+#: The scan ignores it before parsing because its basename is the folder name.
 FROZEN_TOC_NAME: Final = "Recipes"
 
 #: Every `parse_ingredient_value` method the real corpus is expected to exercise.
@@ -554,9 +553,7 @@ def test_the_frozen_notes_index_as_sixteen_and_the_toc_is_not_one_of_them(
 
     Asserted over a vault built from the committed bytes, so the scan really
     reads the fixture rather than a hand-written stand-in. `Recipes.md` is
-    frozen *with* the recipes and indexed as none of them; if either half of
-    `_is_recipe_note` stopped holding, the count and the name set would both
-    move.
+    frozen *with* the recipes but excluded from the index.
     """
     _seed_frozen_vault(settings)
     snapshot = RecipeIndex(settings).refresh()

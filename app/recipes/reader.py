@@ -11,9 +11,7 @@ Three things the real data forces, and which the code below is shaped by:
 - **A blank value is a value.** `调料:`, `时长（分钟）:` and `来源:` are routinely
   present with nothing after the colon, and `烹饪工具:` appears both as a scalar
   (`炒锅`) and as a block list (`- 煮锅`). Present-but-blank yields an **empty
-  list**; an absent key yields the same empty list. Neither is an error, and
-  neither is a crash: `Recipes.md`, the vault's own index page, carries no
-  `材料` at all.
+  list**; an absent key yields the same empty list.
 - **`note_name` is the basename, never a display alias.** D2 requires the cook
   wikilink text to equal the note's basename exactly, so the wikilink and the
   `⚠ 已重命名` drift check of §9.12 both read this one field. The alias lives in
@@ -47,7 +45,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any, Final
 
 import yaml
@@ -299,21 +297,23 @@ class RecipeIndex:
         file_count = 0
         for root_relative in self._roots:
             kitchen_tip = root_relative == self._kitchen_tips_root
-            index_name = PurePosixPath(root_relative).name
-            for name in self._list_markdown(self._vault / root_relative):
+            root = self._vault / root_relative
+            for name in self._list_markdown(root):
                 file_count += 1
                 if file_count > MAX_RECIPE_FILES:
                     raise RecipeIndexError("recipe_directory_limit")
                 note_name = name[: -len(_MARKDOWN_SUFFIX)]
+                # A folder note is not one of the folder's contents, even if
+                # it is empty or has no frontmatter.
+                if note_name == root.name:
+                    continue
                 try:
-                    source = (self._vault / root_relative / name).read_bytes()
+                    source = (root / name).read_bytes()
                     frontmatter, body = _split_frontmatter(source, max_bytes=self._max_bytes)
                 except (OSError, RecipeNoteError):
                     skipped += 1
                     continue
-                if note_name == index_name:
-                    continue
-                if not kitchen_tip and not _is_recipe_note(frontmatter, note_name, index_name):
+                if not kitchen_tip and not _is_recipe_note(frontmatter):
                     continue
                 try:
                     note = _project(
@@ -449,19 +449,8 @@ def _project(
     )
 
 
-def _is_recipe_note(frontmatter: Mapping[str, Any], note_name: str, index_name: str) -> bool:
-    """True when this note is a Recipe rather than the folder's index page.
-
-    Two conditions, both necessary. A `材料` or `调料` key is what makes a note
-    a recipe at all, and it is the same discriminator
-    `Bases/Recipes-20250823.base` uses (`file.basename != "Recipes"`) for the
-    index page: `Recipes.md` is the vault's table of contents, it carries no
-    `材料`, and a folder's own index page is not one of its contents. The
-    basename is compared rather than the `Recipes` literal, so a relocated
-    `RECIPES_ROOT` keeps excluding its own index.
-    """
-    if note_name == index_name:
-        return False
+def _is_recipe_note(frontmatter: Mapping[str, Any]) -> bool:
+    """Regular recipes must declare Ingredients or Seasonings, even if blank."""
     return MATERIALS_KEY in frontmatter or SEASONINGS_KEY in frontmatter
 
 
