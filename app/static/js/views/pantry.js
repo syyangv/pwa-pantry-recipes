@@ -171,19 +171,25 @@ function recipeLinks(item) {
   return el(
     'div',
     { class: 'ing-recipes', dataset: { role: 'item-recipes', count: String(item.recipes.length) } },
-    item.recipes.map((entry) =>
-      el('a', {
+    item.recipes.map((entry) => {
+      // The pill itself shows only the recipe title: the colour IS the status
+      // (#605). The words stay on the link's accessible name and tooltip, so a
+      // screen reader or a hover still gets them without every pill repeating
+      // 材料齐全 / 材料部分在货 / 材料均缺 / 无材料.
+      const label = RECIPE_AVAILABILITY_LABELS[entry.mainAvailability];
+      const props = {
         class: `ing-recipe ing-recipe--${entry.mainAvailability}`,
         href: `#/recipe/${encodeURIComponent(entry.noteName)}`,
         dataset: { role: 'recipe-link', note: entry.noteName },
-      }, [
+      };
+      if (label) {
+        props.title = label;
+        props['aria-label'] = `${entry.noteName}（${label}）`;
+      }
+      return el('a', props, [
         el('span', { class: 'ing-recipe__name', text: entry.noteName }),
-        el('span', {
-          class: 'ing-recipe__status',
-          text: RECIPE_AVAILABILITY_LABELS[entry.mainAvailability],
-        }),
-      ]),
-    ),
+      ]);
+    }),
   );
 }
 

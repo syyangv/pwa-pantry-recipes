@@ -921,7 +921,6 @@ code {
   align-items: baseline;
   align-content: center;
   flex-wrap: wrap;
-  column-gap: 0.45em;
   flex: 0 0 auto;
   /* Override the vendored 44px minimum, but keep a 24px minimum target. */
   box-sizing: border-box;
@@ -959,12 +958,6 @@ code {
 
 .ing-recipe__name {
   overflow-wrap: anywhere;
-}
-
-.ing-recipe__status {
-  border-inline-start: 1px solid currentColor;
-  padding-inline-start: 0.45em;
-  white-space: nowrap;
 }
 
 .ing-recipe:hover .ing-recipe__name {

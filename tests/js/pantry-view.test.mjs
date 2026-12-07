@@ -302,13 +302,17 @@ test('a row shows the Pantry.md name, the in-stock state, and the recipe links',
     const link = greens.querySelector('[data-role="recipe-link"]');
     assert.equal(link.getAttribute('href'), '#/recipe/%E6%8B%8C%E7%A9%BA%E5%BF%83%E8%8F%9C');
     assert.equal(link.querySelector('.ing-recipe__name').textContent, '拌空心菜');
+    assert.equal(textOf(link), '拌空心菜', 'the pill shows the title and no status words');
+    for (const word of ['材料齐全', '材料部分在货', '材料均缺', '无材料']) {
+      assert.ok(!textOf(link).includes(word), `the pill printed the status ${word}`);
+    }
   } finally {
     unmount();
     dom.restore();
   }
 });
 
-test('related recipe links show a distinct class and readable 材料 status for each state', async () => {
+test('related recipe links colour-code the 材料 state and keep the words off the pill', async () => {
   const stocked = slot(0, { pantryItemId: 83, inStock: true });
   const seasoning = slot(1, { pantryItemId: 83, inStock: true, isSeasoning: true });
   const missing = slot(2);
@@ -324,13 +328,21 @@ test('related recipe links show a distinct class and readable 材料 status for 
     assert.deepEqual(links.map((link) => [
       link.dataset.note,
       link.className,
-      link.querySelector('.ing-recipe__status')?.textContent,
+      link.getAttribute('aria-label'),
+      link.getAttribute('title'),
+      textOf(link),
     ]), [
-      ['齐全', 'ing-recipe ing-recipe--all', '材料齐全'],
-      ['部分', 'ing-recipe ing-recipe--partial', '材料部分在货'],
-      ['均缺', 'ing-recipe ing-recipe--none', '材料均缺'],
-      ['仅调料', 'ing-recipe ing-recipe--not-applicable', '无材料'],
+      ['齐全', 'ing-recipe ing-recipe--all', '齐全（材料齐全）', '材料齐全', '齐全'],
+      ['部分', 'ing-recipe ing-recipe--partial', '部分（材料部分在货）', '材料部分在货', '部分'],
+      ['均缺', 'ing-recipe ing-recipe--none', '均缺（材料均缺）', '材料均缺', '均缺'],
+      ['仅调料', 'ing-recipe ing-recipe--not-applicable', '仅调料（无材料）', '无材料', '仅调料'],
     ]);
+    for (const link of links) {
+      assert.equal(link.querySelector('.ing-recipe__status'), null);
+      for (const word of ['材料齐全', '材料部分在货', '材料均缺', '无材料']) {
+        assert.ok(!textOf(link).includes(word), `the pill printed the status ${word}: ${textOf(link)}`);
+      }
+    }
   } finally {
     unmount();
     dom.restore();
