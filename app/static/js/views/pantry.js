@@ -33,8 +33,9 @@
  *
  * **A ROW NAMES ITS SOURCE, AND SHOWS THE OTHER ONE.** There is no
  * `canonical_name` in this payload, so a row's name is the user's own
- * `Pantry.md` text when a Stock Join line exists and the recipe's parsed name
- * when only a recipe mentions it — and the row says which, because `蒜` on a
+ * `Pantry.md` item name when a Stock Join line exists and the recipe's parsed
+ * name when only a recipe mentions it. Neither label includes amounts. The
+ * row says which source it uses, because `蒜` on a
  * recipe and `蒜苗` on a pantry line is a real difference between two files.
  * Silently picking one would be the confident-wrong-answer class `AGENTS.md` #3
  * rules out, so the disagreement is a second line, not a merge.

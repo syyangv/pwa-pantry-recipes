@@ -28,12 +28,10 @@
  * produce an inventory that cannot answer "what does this make?". So both are
  * read, and both are keyed by the id the join produced.
  *
- * **A ROW'S NAME IS THE USER'S OWN `Pantry.md` TEXT WHEN THERE IS ONE, AND THE
- * VIEW SAYS WHICH SOURCE IT CAME FROM.** There is no `canonical_name` in this
- * payload, and inventing one client-side would be a guess about a table the
- * client cannot read. So the name is the line the user actually wrote when a
- * line exists (`nameFrom: 'stock'`), and the recipe's own parsed name when only
- * a recipe mentions it (`nameFrom: 'recipe'`). `otherNames` carries the other
+ * **A ROW'S NAME COMES FROM `Pantry.md` WHEN THERE IS A STOCK LINE.** There is
+ * no `canonical_name` in this payload. The tab uses the stock line without its
+ * amount (`nameFrom: 'stock'`), or the recipe's parsed name when only a recipe
+ * mentions it (`nameFrom: 'recipe'`). `otherNames` carries the other
  * source's names so a disagreement is *shown* rather than resolved silently —
  * `蒜` on a recipe and `蒜苗` on a pantry line is a real difference between two
  * files, and picking one would be the confident-wrong-answer class `AGENTS.md` #3
@@ -97,11 +95,33 @@ export const NAME_FROM_ID = 'id';
 export const IN_STOCK = 'in-stock';
 export const OUT_OF_STOCK = 'out-of-stock';
 
+// Pantry labels only: strip measured amounts at the edges, not digits in the
+// middle of a product name (e.g. 365, 1% Milk, or MGO 50+). The Stock Join's
+// `core` is a matching key, not a label: it also removes brands and punctuation.
+const NUMBER = String.raw`(?:\d+\s+\d+/\d+|\d+(?:[.,/]\d+)?)`;
+const UNIT = [
+  String.raw`fl\.?\s*(?:oz|ounces?)|ounces?|oz|pounds?|lbs?|grams?|kilograms?|kg|mg|g`,
+  'milliliters?|ml|liters?|l|pints?|quarts?|gallons?|pts?|qts?|gal',
+  'tablespoons?|teaspoons?|tbsp|tsp|cups?|cloves?|packs?|counts?|ct',
+  '千克|公斤|毫克|毫升|盎司|磅|升|两|斤|克|汤匙|茶匙|人份|个|枚|棵|瓣|片|把|勺',
+  '罐|瓶|包|袋|盒|根|颗|条|头|支|份|只|粒|入',
+].join('|');
+const AMOUNT = String.raw`${NUMBER}(?:\s*[-–—~～]\s*${NUMBER})?(?:\s*[-‑])?\s*(?:${UNIT})\.?(?:\s*装)?(?:\s*[x×*]\s*\d+)?`;
+const LEADING_AMOUNT = new RegExp(String.raw`^${AMOUNT}\s+`, 'i');
+const TRAILING_AMOUNT = new RegExp(String.raw`[\s,，]*(?:[（(]\s*${AMOUNT}\s*[）)]|${AMOUNT})$`, 'i');
+
+function itemLabel(value) {
+  let label = String(value ?? '').trim().replace(LEADING_AMOUNT, '');
+  // A multipack may list several amounts (e.g. `60g*5 300 克`).
+  while (TRAILING_AMOUNT.test(label)) {
+    label = label.replace(TRAILING_AMOUNT, '').trimEnd();
+  }
+  return label;
+}
+
 function slotName(slot) {
-  const parsed = slot && slot.parsedName;
-  if (parsed !== null && parsed !== undefined && parsed !== '') return String(parsed);
-  const raw = slot && slot.rawValue;
-  return raw === null || raw === undefined || raw === '' ? '' : String(raw);
+  // rawValue is recipe source text, not an alternate item name.
+  return itemLabel(slot?.parsedName);
 }
 
 function slotCandidateIds(slot) {
@@ -356,7 +376,7 @@ export function buildIngredientIndex(payload) {
     const linesByPosition = [...item.stockLines].sort(
       (a, b) => Number(a.lineIndex) - Number(b.lineIndex),
     );
-    const stockName = linesByPosition.length ? String(linesByPosition[0].text || '') : '';
+    const stockName = itemLabel(linesByPosition[0]?.text);
     const recipeName = item.recipeNames.length ? item.recipeNames[0] : '';
     let name = stockName || recipeName;
     let nameFrom = stockName ? NAME_FROM_STOCK : NAME_FROM_RECIPE;
@@ -367,7 +387,9 @@ export function buildIngredientIndex(payload) {
       name = `Pantry Item #${item.id}`;
       nameFrom = NAME_FROM_ID;
     }
-    const otherNames = nameFrom === NAME_FROM_STOCK ? item.recipeNames : [stockName].filter(Boolean);
+    const otherNames = nameFrom === NAME_FROM_STOCK
+      ? item.recipeNames.filter((candidate) => candidate !== stockName)
+      : [];
     const recipes = [...item.byRecipe.values()];
     // `slotCount` is ALSO the outer count of slots that resolved to an item, so
     // this one is named for what it counts rather than shadowing it.

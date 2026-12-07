@@ -151,20 +151,34 @@ test('recipe availability counts only stocked 材料, including slots with no Pa
   }
 });
 
-test('a Pantry Item known to both sides is named by the user Pantry.md line', () => {
+test('a Pantry Item known to both sides uses the stock name without the quantity', () => {
   const index = buildIngredientIndex(
     payload([recipe('拌空心菜', [slot({ parsedName: '空心菜' })])]),
   );
   const item = byId(index, 83);
   // The line says `空心菜嫩苗 0.95-1.05 磅` and the recipe says `空心菜`. The
-  // row leads with what the user wrote and SHOWS the recipe's word; merging the
-  // two would be the confident-wrong-answer class AGENTS.md #3 rules out.
-  assert.equal(item.name, '空心菜嫩苗 0.95-1.05 磅');
+  // row keeps the distinction between names, not the amount in the raw line.
+  assert.equal(item.name, '空心菜嫩苗');
   assert.equal(item.nameFrom, NAME_FROM_STOCK);
   assert.deepEqual(item.otherNames, ['空心菜']);
   assert.equal(item.state, IN_STOCK);
   assert.equal(item.stockLines.length, 1);
+  assert.equal(item.stockLines[0].text, '空心菜嫩苗 0.95-1.05 磅');
   assert.equal(item.stockLines[0].tier, 2);
+});
+
+test('Pantry labels remove multipack sizes and recipe prefixes but keep name digits', () => {
+  const index = buildIngredientIndex(payload([recipe('佐料', [
+    slot({ pantryItemId: 83, parsedName: '2 1/2 tbsp Wang Korea 有机甘栗仁' }),
+    slot({ pantryItemId: 999, parsedName: 'Manuka Honey MGO 50+' }),
+    slot({ pantryItemId: 1000, parsedName: null, rawValue: '12 g' }),
+  ])], { stockJoin: { lines: [
+    { ...STOCK_LINES[0], text: 'Wang Korea 有机甘栗仁 60g*5 300 克' },
+  ] } }));
+  assert.equal(byId(index, 83).name, 'Wang Korea 有机甘栗仁');
+  assert.deepEqual(byId(index, 83).otherNames, []);
+  assert.equal(byId(index, 999).name, 'Manuka Honey MGO 50+');
+  assert.equal(byId(index, 1000).name, 'Pantry Item #1000');
 });
 
 test('an item only a recipe mentions is named by the recipe and is NOT in stock', () => {
@@ -263,7 +277,7 @@ test('Kale attaches to the stocked #202 and never emits a #56 “Kale · 在货�
   const row = byId(index, 202);
   assert.ok(row, 'the stocked Chopped Kale row is missing');
   assert.equal(row.state, IN_STOCK);
-  assert.equal(row.name, '365 by Whole Foods Market, Organic Chopped Kale, 16 oz');
+  assert.equal(row.name, '365 by Whole Foods Market, Organic Chopped Kale');
   assert.equal(row.ids.length, 1);
   assert.deepEqual(row.recipes.map((entry) => entry.noteName), ['微波菜菜']);
   for (const id of [10, 36, 56]) {
@@ -348,7 +362,7 @@ test('the duplicate-name join (ids 90 + 116, ONE Pantry.md line) is ONE row, and
   assert.equal(milk.length, 1, 'one Pantry.md line must be exactly one row');
   assert.deepEqual(milk[0].ids, [90, 116], 'neither catalog id may be dropped');
   assert.equal(milk[0].id, 90, 'the row is keyed by the lowest id');
-  assert.equal(milk[0].name, '365 By Whole Foods Market, Organic 1% Milk, 32 Fl Oz');
+  assert.equal(milk[0].name, '365 By Whole Foods Market, Organic 1% Milk');
   assert.equal(milk[0].state, IN_STOCK);
   assert.equal(milk[0].stockLines.length, 1);
   const names = index.items.map((item) => item.name);

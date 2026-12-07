@@ -277,17 +277,15 @@ test('this tab reads the SAME endpoint the 菜谱 tab reads, and nothing else', 
 
 /* --- 2 & 3. the rows ------------------------------------------------------ */
 
-test('a row shows the Pantry.md name, the in-stock state, and the recipe links', async () => {
+test('a row shows the Pantry.md item without its amount, plus stock state and recipe links', async () => {
   const { dom, unmount, rows } = await render({ recipes: MIXED });
   try {
     // 83 (both sides), 90 and 116 (stock only), 999 (recipe only).
     assert.equal(rows.length, 3);
     const greens = rows.find((node) => node.dataset.id === '83');
     assert.ok(greens, 'the 空心菜 row is missing');
-    // The user's own line leads, because there is no canonical_name in this
-    // payload and inventing one would be a guess about a table the client cannot
-    // read.
-    assert.equal(greens.querySelector('[data-role="item-name"]').textContent, '空心菜嫩苗 0.95-1.05 磅');
+    assert.equal(greens.querySelector('[data-role="item-name"]').textContent, '空心菜嫩苗');
+    assert.doesNotMatch(textOf(greens), /0\.95|1\.05|磅/);
     assert.equal(greens.querySelector('[data-role="item-state"]').textContent, STATE_LABELS['in-stock']);
     // The stock side is the default and its name needs no sentence: "取自
     // Pantry.md" was redundant copy on every in-stock row. The recipe's own word
@@ -372,6 +370,9 @@ test('an item in the house that no recipe uses is a row with a sentence, not lin
     assert.ok(milk, 'the stock-only row is missing — this is the case that tab exists for');
     assert.equal(milk.dataset.state, 'in-stock');
     assert.equal(milk.dataset.recipes, '0');
+    assert.equal(milk.querySelector('[data-role="item-name"]').textContent,
+      '365 By Whole Foods Market, Organic 1% Milk');
+    assert.doesNotMatch(textOf(milk), /32 Fl Oz/i);
     assert.equal(milk.querySelectorAll('[data-role="recipe-link"]').length, 0);
     assert.match(textOf(milk.querySelector('[data-role="item-no-recipes"]')), /没有一道用它/);
     assert.equal(milk.querySelector('[data-role="item-name-source"]'), null);
@@ -398,6 +399,24 @@ test('an item the house does NOT have is still a row', async () => {
     // itself.
     assert.equal(arugula.querySelector('[data-role="item-name-source"]').textContent, NAME_SOURCE_LABELS.recipe);
     assert.equal(arugula.querySelector('[data-role="item-other-names"]'), null);
+  } finally {
+    unmount();
+    dom.restore();
+  }
+});
+
+test('amounts from recipe names stay out of both Pantry titles and aliases', async () => {
+  const { dom, unmount, rows } = await render({ recipes: [recipe('沙拉', [
+    slot(0, { pantryItemId: 83, parsedName: '空心菜 250 g', rawValue: '空心菜 250 g' }),
+    slot(1, { pantryItemId: 999, parsedName: 'Arugula (4 Oz)', rawValue: 'Arugula (4 Oz)' }),
+  ])] });
+  try {
+    const greens = rows.find((node) => node.dataset.id === '83');
+    assert.equal(textOf(greens.querySelector('[data-role="item-other-names"]')), '菜谱里写作：空心菜');
+    const arugula = rows.find((node) => node.dataset.id === '999');
+    assert.equal(textOf(arugula.querySelector('[data-role="item-name"]')), 'Arugula');
+    assert.doesNotMatch(textOf(greens), /250 g/);
+    assert.doesNotMatch(textOf(arugula), /4 Oz/i);
   } finally {
     unmount();
     dom.restore();
