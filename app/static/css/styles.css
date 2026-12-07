@@ -835,7 +835,7 @@ code {
 
 .ing-row__main {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 0.5rem;
   min-width: 0;
 }
@@ -846,24 +846,18 @@ code {
   overflow-wrap: anywhere;
 }
 
-/* The in-stock fact as a small tag, like daily's `.pantry-age` badge. */
+/* Center the dot on the first line even when the Pantry Item name wraps. */
 .ing-state {
   flex: none;
-  align-self: center;
-  padding: 0 0.45em;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.45;
-  white-space: nowrap;
-  color: var(--fg-muted);
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  margin-block-start: calc((1lh - 0.5rem) / 2);
+  border-radius: 50%;
+  background: var(--chip-missing-fg);
 }
 
 .ing-state--in-stock {
-  color: var(--chip-found-fg);
-  background: var(--chip-found-bg);
-  border-color: var(--chip-found-border);
+  background: var(--chip-found-fg);
 }
 
 .ing-row--out-of-stock .ing-name {

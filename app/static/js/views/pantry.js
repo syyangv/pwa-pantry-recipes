@@ -198,7 +198,7 @@ function recipeLinks(item) {
 /**
  * One Pantry Item, laid out like a `pwa-obsidian-daily` Pantry row: one
  * divider row inside ONE card (`.ing-list`, the daily `.pantry-section`), name
- * and a small state tag on the first line, and at most one small muted line
+ * and a small state dot on the first line, and at most one small muted line
  * under it. The provenance sentences are all still here, as `data-role` spans
  * of that one line, because dropping them would be the silent merge the header
  * note rules out; they are shortened, not removed.
@@ -207,6 +207,7 @@ function recipeLinks(item) {
  * stock state, name source, recipe count.
  */
 function itemRow(item) {
+  const stateLabel = STATE_LABELS[item.state];
   // An empty label means the source needs no sentence (a Pantry.md name is the
   // default). `||` would treat that as a missing key and print the id label, so
   // the lookup has to distinguish "present but empty" from "not a source".
@@ -264,12 +265,14 @@ function itemRow(item) {
     },
     [
       el('div', { class: 'ing-row__main' }, [
-        el('span', { class: 'ing-name', dataset: { role: 'item-name' }, text: item.name }),
         el('span', {
           class: `ing-state ing-state--${item.state}`,
           dataset: { role: 'item-state' },
-          text: STATE_LABELS[item.state],
+          role: 'img',
+          'aria-label': stateLabel,
+          title: stateLabel,
         }),
+        el('span', { class: 'ing-name', dataset: { role: 'item-name' }, text: item.name }),
       ]),
       el('p', { class: 'ing-meta' }, notes),
       item.recipes.length ? recipeLinks(item) : null,

@@ -286,7 +286,6 @@ test('a row shows the Pantry.md item without its amount, plus stock state and re
     assert.ok(greens, 'the 空心菜 row is missing');
     assert.equal(greens.querySelector('[data-role="item-name"]').textContent, '空心菜嫩苗');
     assert.doesNotMatch(textOf(greens), /0\.95|1\.05|磅/);
-    assert.equal(greens.querySelector('[data-role="item-state"]').textContent, STATE_LABELS['in-stock']);
     // The stock side is the default and its name needs no sentence: "取自
     // Pantry.md" was redundant copy on every in-stock row. The recipe's own word
     // still is shown, not merged.
@@ -303,6 +302,26 @@ test('a row shows the Pantry.md item without its amount, plus stock state and re
     assert.equal(textOf(link), '拌空心菜', 'the pill shows the title and no status words');
     for (const word of ['材料齐全', '材料部分在货', '材料均缺', '无材料']) {
       assert.ok(!textOf(link).includes(word), `the pill printed the status ${word}`);
+    }
+  } finally {
+    unmount();
+    dom.restore();
+  }
+});
+
+test('stock rows show only a dot and keep the state label for screen readers and hover', async () => {
+  const { dom, unmount, rows } = await render({ recipes: MIXED });
+  try {
+    assert.deepEqual(new Set(rows.map((row) => row.dataset.state)), new Set(Object.keys(STATE_LABELS)));
+    for (const row of rows) {
+      const state = row.dataset.state;
+      const dot = row.querySelector('[data-role="item-state"]');
+      assert.equal(dot.className, `ing-state ing-state--${state}`);
+      assert.equal(dot.getAttribute('role'), 'img');
+      assert.equal(dot.getAttribute('aria-label'), STATE_LABELS[state]);
+      assert.equal(dot.getAttribute('title'), STATE_LABELS[state]);
+      assert.equal(textOf(dot), '');
+      assert.doesNotMatch(textOf(row), /在货|不在库存/);
     }
   } finally {
     unmount();
@@ -392,7 +411,6 @@ test('an item the house does NOT have is still a row', async () => {
     const arugula = rows.find((node) => node.dataset.id === '999');
     assert.ok(arugula, 'an out-of-stock item was filtered out');
     assert.equal(arugula.dataset.state, 'out-of-stock');
-    assert.equal(arugula.querySelector('[data-role="item-state"]').textContent, STATE_LABELS['out-of-stock']);
     assert.equal(arugula.querySelector('[data-role="item-name"]').textContent, 'Arugula');
     // …and it is named by the RECIPE, because no Pantry.md line reached this
     // Pantry Item. That label stays: it says something the row cannot say by
@@ -449,7 +467,7 @@ test('Pantry renders clean names and variety without advertising in titles or al
     assert.equal(textOf(whey.querySelector('[data-role="item-other-names"]')),
       '菜谱里写作：Clear Whey Protein Mix | Mango Sticky Rice');
     assert.doesNotMatch(textOf(whey), /25g|Inspired|Refreshing Flavor|Servings|Post Workout Recovery/);
-    assert.equal(textOf(whey.querySelector('[data-role="item-state"]')), STATE_LABELS['in-stock']);
+    assert.equal(whey.dataset.state, 'in-stock');
     assert.equal(textOf(whey.querySelector('[data-role="recipe-link"]')), '奶昔');
   } finally {
     unmount();
@@ -704,6 +722,8 @@ test('the 食材 view is ONE card: a header row with the count, a short meta lin
     for (const child of list.childNodes) {
       assert.match(child.className, /^ing-(subheader|row)\b/, `nested wrapper: ${child.className}`);
     }
+    const sections = list.querySelectorAll('[data-role="state-header"]');
+    assert.deepEqual(sections.map((section) => textOf(section)), ['在货2', '不在库存1']);
     const meta = textOf(dom.root.querySelector('[data-role="meta"]'));
     assert.match(meta, /在货 2/);
     assert.match(meta, /在货但没有菜谱用它 1/);

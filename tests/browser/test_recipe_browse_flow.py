@@ -628,7 +628,46 @@ def test_top_tabs_stay_reachable_across_routes(
 
         pantry.click()
         sync_api.expect(pantry).to_have_attribute("aria-current", "page")
-        page.locator('[data-view="pantry"]').wait_for()
+        pantry_view = page.locator('[data-view="pantry"]')
+        # The Stock Join fixture has both states: the catalog's 蒸鱼豉油
+        # is used in recipes but has no open line in the temporary Pantry.md.
+        for state, label, color_token in (
+            ("in-stock", "在货", "--chip-found-fg"),
+            ("out-of-stock", "不在库存", "--chip-missing-fg"),
+        ):
+            section = pantry_view.locator(f'[data-role="state-header"][data-state="{state}"]')
+            sync_api.expect(section).to_contain_text(label)
+            row = pantry_view.locator(f'[data-role="ingredient"][data-state="{state}"]').first
+            dot = row.get_by_role("img", name=label, exact=True)
+            sync_api.expect(dot).to_be_visible()
+            sync_api.expect(dot).to_have_attribute("title", label)
+            sync_api.expect(dot).to_have_text("")
+            sync_api.expect(row).not_to_contain_text(label)
+            sync_api.expect(dot).to_have_css("border-radius", "50%")
+            assert dot.evaluate(
+                """(dot, token) => {
+                    const probe = document.createElement('span');
+                    probe.style.color = `var(${token})`;
+                    dot.parentElement.append(probe);
+                    const color = getComputedStyle(probe).color;
+                    probe.remove();
+                    return getComputedStyle(dot).backgroundColor === color;
+                }""",
+                color_token,
+            )
+            dot_box = dot.bounding_box()
+            name = row.locator('[data-role="item-name"]')
+            name_box = name.bounding_box()
+            assert 6 <= dot_box["width"] <= 12
+            assert dot_box["width"] == dot_box["height"]
+            assert 0 < name_box["x"] - (dot_box["x"] + dot_box["width"]) <= 12
+            line_height = name.evaluate("(name) => parseFloat(getComputedStyle(name).lineHeight)")
+            assert dot_box["y"] + dot_box["height"] / 2 == pytest.approx(
+                name_box["y"] + line_height / 2, abs=1
+            )
+        sync_api.expect(pantry_view.locator('[data-role="item-state"]')).to_have_text(
+            [""] * pantry_view.locator('[data-role="ingredient"]').count()
+        )
         assert assert_top_bar() == bar_bottom
         home.click()
         wait_for_rows(page, count=row_count)

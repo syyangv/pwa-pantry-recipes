@@ -1,5 +1,6 @@
 {
   "$comment": [
+    "v0.7.26 replaces Pantry row stock badges with dots; no response keys changed.",
     "v0.7.25 removes the redundant title band; no response keys changed.",
     "v0.7.7 adds default-disabled verified device authorization; session identity names the actual principal.",
     "v0.7.6 includes the configured kitchen-tips source; no response keys changed.",
