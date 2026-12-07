@@ -181,6 +181,43 @@ test('Pantry labels remove multipack sizes and recipe prefixes but keep name dig
   assert.equal(byId(index, 1000).name, 'Pantry Item #1000');
 });
 
+test('Pantry labels keep the product and variety but omit listing claims and servings', () => {
+  const examples = [
+    ['Tuk Tuk Go Clear Whey Protein Drink Mix - Mango Sticky Rice - 25g Clear Whey Isolate - Thai Dessert Inspired- Refreshing Flavor - 19 Servings - Post Workout Recovery',
+      'Tuk Tuk Go Clear Whey Protein Drink Mix - Mango Sticky Rice'],
+    ['Navitas Organics Superfood+ Greens Blend for Detox Support (Moringa + Kale + Wheatgrass), 6.3oz Bag, 30 Servings',
+      'Navitas Organics Superfood+ Greens Blend (Moringa + Kale + Wheatgrass)'],
+    ['Lifeway Organic Whole Milk Kefir, Peach, 8 Fl Oz, 10g Protein, 12 Live Active Cultures',
+      'Lifeway Organic Whole Milk Kefir, Peach'],
+    ['Icelandic Provisions Skyr Yogurt, Cold Brew Coffee, 4.4oz | Extra Creamy Whole Milk Yogurt, 11g Protein',
+      'Icelandic Provisions Skyr Yogurt, Cold Brew Coffee | Extra Creamy Whole Milk Yogurt'],
+    ['Poland Spring Maine Spring Bottled Water - 1 Gallon | Still Bottled Water with Naturally Occurring Minerals & Electrolytes - Pure Crisp Refreshing Hydration',
+      'Poland Spring Maine Spring Bottled Water'],
+    ['盒马 十蔬米饼 清新黄瓜味 【健康低卡 含膳食纤维】 118 克', '盒马 十蔬米饼 清新黄瓜味'],
+    ['Chocolate Crepe (30 servings)', 'Chocolate Crepe'],
+    ['365 Whole Foods Market, Organic Broccoli Florets, 16 oz, (Frozen)',
+      '365 Whole Foods Market, Organic Broccoli Florets, (Frozen)'],
+    ['Organic 1% Milk', 'Organic 1% Milk'],
+    ['Organic Valley Fat Free Milk, Ultra Pasteurized, Lactose Free',
+      'Organic Valley Fat Free Milk, Ultra Pasteurized, Lactose Free'],
+    ['Frozen Chopped Kale', 'Frozen Chopped Kale'],
+    ['25g Clear Whey Isolate - Mango Sticky Rice', 'Clear Whey Isolate - Mango Sticky Rice'],
+    ['青柠味 【青柠、薄荷】', '青柠味 【青柠、薄荷】'],
+    ['空心菜嫩苗', '空心菜嫩苗'],
+    ['大头葱 1 把', '大头葱'],
+    ['Wang 熟白芝麻 227 克', 'Wang 熟白芝麻'],
+  ];
+  const lines = examples.map(([text], i) => ({
+    ...STOCK_LINES[0], lineIndex: i, text, pantryItemIds: [i + 1],
+  }));
+  const index = buildIngredientIndex(payload([], { stockJoin: { lines } }));
+  for (const [i, [before, after]] of examples.entries()) {
+    const item = byId(index, i + 1);
+    assert.equal(item.name, after, before);
+    assert.equal(item.stockLines[0].text, before, 'the original stock line remains available');
+  }
+});
+
 test('an item only a recipe mentions is named by the recipe and is NOT in stock', () => {
   const index = buildIngredientIndex(
     payload([recipe('煮菜菜', [slot({ pantryItemId: 999, parsedName: 'Arugula', inStock: false })])]),

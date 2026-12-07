@@ -423,6 +423,40 @@ test('amounts from recipe names stay out of both Pantry titles and aliases', asy
   }
 });
 
+test('Pantry renders clean names and variety without advertising in titles or aliases', async () => {
+  const listing = 'Tuk Tuk Go Clear Whey Protein Drink Mix - Mango Sticky Rice - 25g Clear Whey Isolate - Thai Dessert Inspired- Refreshing Flavor - 19 Servings - Post Workout Recovery';
+  const { dom, unmount, rows } = await render({
+    recipes: [recipe('奶昔', [slot(0, {
+      pantryItemId: 83, inStock: true,
+      parsedName: 'Clear Whey Protein Mix | Mango Sticky Rice | Refreshing Flavor',
+    })])],
+    payloadOverrides: { stockJoin: { lines: [
+      line({ text: listing }),
+      line({ lineIndex: 361, pantryItemIds: [84], text: 'Navitas Organics Superfood+ Greens Blend Detox Support (Moringa + Kale + Wheatgrass), 6.3oz Bag, 30 Servings' }),
+      line({ lineIndex: 362, pantryItemIds: [85], text: '盒马 十蔬米饼 清新黄瓜味 【健康低卡 含膳食纤维】 118 克' }),
+      line({ lineIndex: 363, pantryItemIds: [86], text: 'Wang 熟白芝麻 227 克' }),
+      line({ lineIndex: 364, pantryItemIds: [87], text: 'Frozen Chopped Kale' }),
+    ] } },
+  });
+  try {
+    const names = new Map(rows.map((row) => [row.dataset.id, textOf(row.querySelector('[data-role="item-name"]'))]));
+    assert.equal(names.get('83'), 'Tuk Tuk Go Clear Whey Protein Drink Mix - Mango Sticky Rice');
+    assert.equal(names.get('84'), 'Navitas Organics Superfood+ Greens Blend (Moringa + Kale + Wheatgrass)');
+    assert.equal(names.get('85'), '盒马 十蔬米饼 清新黄瓜味');
+    assert.equal(names.get('86'), 'Wang 熟白芝麻');
+    assert.equal(names.get('87'), 'Frozen Chopped Kale');
+    const whey = rows.find((row) => row.dataset.id === '83');
+    assert.equal(textOf(whey.querySelector('[data-role="item-other-names"]')),
+      '菜谱里写作：Clear Whey Protein Mix | Mango Sticky Rice');
+    assert.doesNotMatch(textOf(whey), /25g|Inspired|Refreshing Flavor|Servings|Post Workout Recovery/);
+    assert.equal(textOf(whey.querySelector('[data-role="item-state"]')), STATE_LABELS['in-stock']);
+    assert.equal(textOf(whey.querySelector('[data-role="recipe-link"]')), '奶昔');
+  } finally {
+    unmount();
+    dom.restore();
+  }
+});
+
 test('no row repeats “取自 Pantry.md” — the stock name is the default, not a claim', async () => {
   const { dom, unmount, rows } = await render({ recipes: MIXED });
   try {

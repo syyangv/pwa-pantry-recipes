@@ -30,8 +30,8 @@
  *
  * **A ROW'S NAME COMES FROM `Pantry.md` WHEN THERE IS A STOCK LINE.** There is
  * no `canonical_name` in this payload. The tab uses the stock line without its
- * amount (`nameFrom: 'stock'`), or the recipe's parsed name when only a recipe
- * mentions it (`nameFrom: 'recipe'`). `otherNames` carries the other
+ * amounts or listing claims (`nameFrom: 'stock'`), or the parsed name when only
+ * a recipe mentions it (`nameFrom: 'recipe'`). `otherNames` carries the other
  * source's names so a disagreement is *shown* rather than resolved silently —
  * `蒜` on a recipe and `蒜苗` on a pantry line is a real difference between two
  * files, and picking one would be the confident-wrong-answer class `AGENTS.md` #3
@@ -102,21 +102,60 @@ const NUMBER = String.raw`(?:\d+\s+\d+/\d+|\d+(?:[.,/]\d+)?)`;
 const UNIT = [
   String.raw`fl\.?\s*(?:oz|ounces?)|ounces?|oz|pounds?|lbs?|grams?|kilograms?|kg|mg|g`,
   'milliliters?|ml|liters?|l|pints?|quarts?|gallons?|pts?|qts?|gal',
-  'tablespoons?|teaspoons?|tbsp|tsp|cups?|cloves?|packs?|counts?|ct',
+  'tablespoons?|teaspoons?|tbsp|tsp|cups?|cloves?|packs?|counts?|servings?|ct',
   '千克|公斤|毫克|毫升|盎司|磅|升|两|斤|克|汤匙|茶匙|人份|个|枚|棵|瓣|片|把|勺',
   '罐|瓶|包|袋|盒|根|颗|条|头|支|份|只|粒|入',
 ].join('|');
 const AMOUNT = String.raw`${NUMBER}(?:\s*[-–—~～]\s*${NUMBER})?(?:\s*[-‑])?\s*(?:${UNIT})\.?(?:\s*装)?(?:\s*[x×*]\s*\d+)?`;
 const LEADING_AMOUNT = new RegExp(String.raw`^${AMOUNT}\s+`, 'i');
 const TRAILING_AMOUNT = new RegExp(String.raw`[\s,，]*(?:[（(]\s*${AMOUNT}\s*[）)]|${AMOUNT})$`, 'i');
+const PACKAGE_CLAUSE = new RegExp(String.raw`^${AMOUNT}\s+(?:bags?|bottles?|boxes|cans?|jars?|jugs?|pouches?)$`, 'i');
 
-function itemLabel(value) {
-  let label = String(value ?? '').trim().replace(LEADING_AMOUNT, '');
+// Split retail clauses without splitting decimals, hyphenated words, or a
+// parenthesized variety. Save the delimiters so unchanged names stay verbatim.
+const LABEL_TOKEN = /[（(][^）)]*[）)]|【[^】]*】|\d,\d|(\s*[,，|｜]\s*|\s+[-–—]\s*|[-–—]\s+)/g;
+const LISTING_CLAIM = new RegExp(`^(?:${[
+  String.raw`\d+(?:[.,]\d+)?\s*(?:g|mg)\s+(?:protein|clear whey isolate)(?:\s+per serving)?`,
+  String.raw`\d+\s+live active cultures`,
+  'thai dessert inspired|refreshing flavor|post[- ]workout recovery',
+  'made with real ingredients|grab and go coffee',
+  String.raw`still bottled water with naturally occurring minerals(?:\s*&\s*electrolytes)?`,
+  'pure crisp refreshing hydration',
+].join('|')})$`, 'i');
+const DETOX_CLAIM = /\s+(?:for\s+)?detox support(?=\s*(?:[（(]|$))/i;
+const NUTRITION_BADGE = /\s*【(?:健康低卡|含膳食纤维)(?:\s+(?:健康低卡|含膳食纤维))*】/g;
+
+function stripEdgeAmounts(value) {
+  let label = value.trim().replace(LEADING_AMOUNT, '');
   // A multipack may list several amounts (e.g. `60g*5 300 克`).
   while (TRAILING_AMOUNT.test(label)) {
     label = label.replace(TRAILING_AMOUNT, '').trimEnd();
   }
   return label;
+}
+
+function itemLabel(value) {
+  const source = String(value ?? '').trim();
+  const parts = [];
+  let start = 0;
+  let separator = '';
+  const keepClause = (end) => {
+    const clause = source.slice(start, end).trim();
+    // Only recognize standalone claims after a name: '25g Clear Whey Isolate'
+    // can itself be the product when it comes first.
+    if ((parts.length > 0 && LISTING_CLAIM.test(clause)) || PACKAGE_CLAUSE.test(clause)) return;
+    const cleaned = stripEdgeAmounts(clause.replace(DETOX_CLAIM, '').replace(NUTRITION_BADGE, ''));
+    if (cleaned) parts.push(parts.length ? separator + cleaned : cleaned);
+  };
+  for (const token of source.matchAll(LABEL_TOKEN)) {
+    if (!token[1]) continue;
+    keepClause(token.index);
+    separator = token[1];
+    start = token.index + token[0].length;
+  }
+  keepClause(source.length);
+  // If the whole value resembles a claim, don't turn a real product into an id.
+  return parts.join('') || stripEdgeAmounts(source);
 }
 
 function slotName(slot) {
