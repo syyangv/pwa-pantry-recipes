@@ -85,7 +85,7 @@ EXPECTED_SUMMARY: Final[dict[str, Any]] = {
     "distinctMaterialNames": 25,
     "distinctMaterialNamesResolved": 8,
     "distinctSeasoningNames": 19,
-    "distinctSeasoningNamesStaples": 17,
+    "distinctSeasoningNamesStaples": 16,
 }
 
 #: The tier histogram, guarded separately because it is the one summary key a

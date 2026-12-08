@@ -395,7 +395,7 @@ def test_every_material_and_seasoning_slot_is_frozen_with_its_whole_answer(
 def test_the_seasoning_half_is_never_counted_as_an_ingredient(
     committed: dict[str, Any],
 ) -> None:
-    """34 of 39 `调料` slots are found **under 严格模式 only**, and none names an id.
+    """33 of 39 `调料` slots are found **under 严格模式 only**; only `调味酱油` names an id.
 
     The store materializes `材料` only — `app.mapping.store`'s docstring is
     explicit that its `ingredient_index` is a `材料` index and that a
@@ -407,12 +407,21 @@ def test_the_seasoning_half_is_never_counted_as_an_ingredient(
     """
     for name, recipe in committed["recipes"].items():
         for slot in recipe["seasonings"]:
+            if slot["parsedName"] == "调味酱油":
+                # The one reviewed exception: a synonym links it to the stocked
+                # `蒸鱼豉油` row (#177), so stock decides it, not an assumption.
+                assert slot["matchMethod"] == "synonym", (name, slot)
+                assert slot["pantryItemId"] == 177, (name, slot)
+                continue
             assert slot["pantryItemId"] is None, (name, slot)
             assert slot["matchMethod"] in {"staples", "unresolved"}, (name, slot)
-    assert sum(r["seasoningsFound"] for r in committed["recipes"].values()) == 34
+    assert sum(r["seasoningsFound"] for r in committed["recipes"].values()) == 33
     seasonings = committed["summary"]["seasoningNames"]
     assert len(seasonings) == 19
-    assert sum(1 for method in seasonings.values() if method == "staples") == 17
+    assert sum(1 for method in seasonings.values() if method == "staples") == 16
+    # `调味酱油` is the one seasoning the synonym tier claims: it links the
+    # catalog's `蒸鱼豉油` row (#177) instead of being assumed on hand.
+    assert seasonings["调味酱油"] == "synonym"
     # The two misses are the two §10.3 predicted: sesame is a seed and lime does
     # not exist in the catalog, and letting either reach a neighbour is the
     # substitution §9.8 forbids.
@@ -1142,8 +1151,8 @@ def test_the_corpus_reproduces_the_frozen_lines_it_should(
     ), "six missing Materials, untruncated, in slot order"
     assert (
         committed["recipes"]["花蛤拌饭"]["headlineStrict"]
-        == "6/10 ingredients found — missing: Clam, 香菇, Shishito   (严格模式（含调料）: 芝麻)"
-    ), "both clauses, separated by exactly three spaces"
+        == "5/10 ingredients found — missing: Clam, 香菇, Shishito   (严格模式（含调料）: 芝麻, 调味酱油)"
+    ), "both clauses, separated by exactly three spaces; 调味酱油 is stock-decided now (no stock in the fixture)"
     fully_found = [line for line in lines.values() if " — missing: " not in line]
     assert len(fully_found) == 3, "only the three notes whose every 材料 is in stock"
     assert not any(line.startswith("6/6") for line in lines.values()), (

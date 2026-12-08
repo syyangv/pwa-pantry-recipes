@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06",
+  "generatedAt": "2026-12-07",
   "generatedFrom": {
     "candidateRows": 176,
     "catalogRows": 178,
@@ -1473,7 +1473,7 @@
       "allMaterialsResolved": false,
       "duplicateMaterialItemIds": [],
       "headline": "1/4 ingredients found — missing: Clam, 香菇, Shishito",
-      "headlineStrict": "6/10 ingredients found — missing: Clam, 香菇, Shishito   (严格模式（含调料）: 芝麻)",
+      "headlineStrict": "5/10 ingredients found — missing: Clam, 香菇, Shishito   (严格模式（含调料）: 芝麻, 调味酱油)",
       "materials": [
         {
           "candidateItemIds": [
@@ -1567,7 +1567,8 @@
         "Shishito"
       ],
       "missingSeasonings": [
-        "芝麻"
+        "芝麻",
+        "调味酱油"
       ],
       "notePath": "fake/花蛤拌饭.md",
       "seasonings": [
@@ -1704,13 +1705,25 @@
           "rawValue": "🧄"
         },
         {
-          "candidateItemIds": [],
-          "candidates": [],
-          "confidence": 0.6,
+          "candidateItemIds": [
+            177
+          ],
+          "candidates": [
+            {
+              "canonicalName": "李锦记 蒸鱼豉油 14 盎司",
+              "family": "1.1",
+              "pantryCategory": "1.1c",
+              "pantryItemId": 177,
+              "reason": "matched",
+              "rejectedBy": [],
+              "relation": "synonym_exact"
+            }
+          ],
+          "confidence": 0.7,
           "index": 4,
-          "matchMethod": "staples",
-          "matchTier": 7,
-          "pantryItemId": null,
+          "matchMethod": "synonym",
+          "matchTier": 6,
+          "pantryItemId": 177,
           "parseMethod": "alt_pair",
           "parsedName": "调味酱油",
           "rawValue": "调味酱油/蒸鱼豉油"
@@ -1728,7 +1741,7 @@
           "rawValue": "韩式辣椒粉"
         }
       ],
-      "seasoningsFound": 5,
+      "seasoningsFound": 4,
       "seasoningsTotal": 6
     },
     "茶碗蒸": {
@@ -1854,7 +1867,7 @@
     "distinctMaterialNames": 25,
     "distinctMaterialNamesResolved": 8,
     "distinctSeasoningNames": 19,
-    "distinctSeasoningNamesStaples": 17,
+    "distinctSeasoningNamesStaples": 16,
     "duplicateSlotConflicts": 0,
     "materialNames": {
       "Arugula": {
@@ -2114,7 +2127,7 @@
       "staleReset": 0,
       "stillUnresolved": 22
     },
-    "seasoningFoundSlotsStrict": 34,
+    "seasoningFoundSlotsStrict": 33,
     "seasoningNames": {
       "dashi": "staples",
       "姜": "staples",
@@ -2127,7 +2140,7 @@
       "芝麻油": "staples",
       "葱": "staples",
       "蒜": "staples",
-      "调味酱油": "staples",
+      "调味酱油": "synonym",
       "醋": "staples",
       "青柠": "unresolved",
       "韩式辣椒粉": "staples",

@@ -733,10 +733,27 @@ def test_tier_7_reaches_a_class_suffix() -> None:
     condiment character a staple — a class assumption dressed as a match.
     """
     assert "酱油" in matcher.STAPLES.class_suffixes
-    assert resolve("调味酱油", CATALOG, source="调料").match_method == "staples"
+    assert matcher.STAPLES.is_staple("调味酱油") is True
     assert matcher.STAPLES.is_staple("酱油味小鱼") is False
     assert matcher.STAPLES.is_staple("芝麻") is False
     assert matcher.STAPLES.is_staple("芝麻油") is True
+
+
+def test_调味酱油_links_the_steamed_fish_soy_sauce_row_before_the_staples_tier() -> None:
+    """`调味酱油` and `蒸鱼豉油` are one food on the shelf: the catalog's only soy row.
+
+    The synonym tier (6) runs before the staples tier (7), so the class name a
+    recipe writes reaches the stocked product (#177) instead of being assumed on
+    hand with no Pantry Item. `生抽` / `老抽` are untouched and stay staples.
+    """
+    for source in ("调料", "材料"):
+        linked = resolve("调味酱油", CATALOG, source=source)
+        assert (linked.match_method, linked.match_tier) == ("synonym", 6), source
+        assert linked.pantry_item_id == 177, source
+    assert resolve("调味酱油", CATALOG, source="调料").candidate_ids == (177,)
+    assert resolve("蒸鱼豉油", CATALOG, source="调料").pantry_item_id == 177
+    for untouched in ("生抽", "老抽"):
+        assert resolve(untouched, CATALOG, source="调料").match_method == "staples"
 
 
 def test_tier_7_sees_the_product_core_and_not_the_frontmatter_bytes() -> None:

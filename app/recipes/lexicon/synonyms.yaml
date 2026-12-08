@@ -219,3 +219,12 @@ synonyms:
   - canonical: Scallion
     match: [葱, 大头葱, 青葱, 香葱]
     families: ["1.1", "1.2"]
+  # `蒸鱼豉油` is the catalog's one soy-sauce row (`李锦记 蒸鱼豉油`, #177) and the
+  # recipes write the class name `调味酱油` for it. Without this entry the slot
+  # stops at the tier-7 staple, carries no Pantry Item, and the 食材 tab cannot
+  # file the recipe under the jar the house actually holds. The family allowlist
+  # is `["1.1", "1.1c"]` like the other condiment entries (the row's derived
+  # family is `1.1`); `生抽` / `老抽` stay their own staples, not folded in.
+  - canonical: 调味酱油
+    match: [蒸鱼豉油]
+    families: ["1.1", "1.1c"]

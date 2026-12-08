@@ -673,7 +673,7 @@ def test_every_synonym_entry_names_a_food_class_the_catalog_actually_has() -> No
         f"newly unreachable: {sorted(set(dead) - set(REVIEWED_UNREACHABLE_ENTRIES))}; "
         f"newly reachable: {sorted(set(REVIEWED_UNREACHABLE_ENTRIES) - set(dead))}"
     )
-    assert len(reachable) == 20, sorted(reachable)
+    assert len(reachable) == 21, sorted(reachable)
     for canonical, families in reachable.items():
         if canonical in REVIEWED_UNREACHABLE_ENTRIES:
             continue
