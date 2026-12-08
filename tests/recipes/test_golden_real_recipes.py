@@ -1149,10 +1149,12 @@ def test_the_corpus_reproduces_the_frozen_lines_it_should(
         "0/6 ingredients found — missing: Mortadella, 开心果酱, Stracciatella, 香料,"
         " Arugula, focaccia"
     ), "six missing Materials, untruncated, in slot order"
+    # 调味酱油 is stock-decided now, and the fixture holds no stock.
     assert (
         committed["recipes"]["花蛤拌饭"]["headlineStrict"]
-        == "5/10 ingredients found — missing: Clam, 香菇, Shishito   (严格模式（含调料）: 芝麻, 调味酱油)"
-    ), "both clauses, separated by exactly three spaces; 调味酱油 is stock-decided now (no stock in the fixture)"
+        == "5/10 ingredients found — missing: Clam, 香菇, Shishito"
+        "   (严格模式（含调料）: 芝麻, 调味酱油)"
+    ), "both clauses, separated by exactly three spaces"
     fully_found = [line for line in lines.values() if " — missing: " not in line]
     assert len(fully_found) == 3, "only the three notes whose every 材料 is in stock"
     assert not any(line.startswith("6/6") for line in lines.values()), (
