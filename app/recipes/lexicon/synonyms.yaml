@@ -228,3 +228,10 @@ synonyms:
   - canonical: 调味酱油
     match: [蒸鱼豉油]
     families: ["1.1", "1.1c"]
+  # `韩式辣椒粉` and `Gochugaru` are one food. The catalog holds no row for either
+  # today, so both fall to the staples tier together; if a row is ever bought,
+  # either spelling reaches it. Plain `辣椒粉` is NOT folded in: it is a different
+  # (unspecified) product and stays a class staple on its own.
+  - canonical: 韩式辣椒粉
+    match: [Gochugaru]
+    families: ["1.1", "1.1c", "2"]

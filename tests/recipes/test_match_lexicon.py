@@ -68,12 +68,15 @@ SPEC_STAPLES: Final[tuple[str, ...]] = (
     "鸡精", "黑胡椒", "鱼露", "小米椒", "料酒", "dashi", "面粉", "米", "淀粉",
     "蚝油", "蒸鱼豉油", "韩式辣椒粉", "新奥尔良腌料", "窑鸡粉",
 )
+#: Staples added after §9.9, each reviewed, appended in order after the spec rows.
+REVIEWED_STAPLE_ADDITIONS: Final[tuple[str, ...]] = ("gochugaru",)
 #: Synonym entries without an allowed row in the committed catalog. Pinning
 #: the set makes a family-code change that affects reachability visible.
 #: The snapshot predates the fresh Mushroom Medley (#203).
 REVIEWED_UNREACHABLE_ENTRIES: Final[tuple[str, ...]] = (
     "Arugula", "Baby Chinese Cabbage", "Basil", "Black Fungus", "Cabbage",
     "Chicken Thigh", "focaccia", "Ginger", "Lemon", "Lime", "Mushroom", "Potato", "米饭",
+    "韩式辣椒粉",
     "Sesame Oil", "Shiitake", "Shishito", "Stracciatella", "Sweet Potato", "Tomato",
 )
 #: §9.9's `class_suffixes`, verbatim.
@@ -100,6 +103,8 @@ REVIEWED_LATIN_NAMES: Final = SPEC_LATIN_NAMES | {
     # segments, and the cabbage row is `新鲜大白菜`.
     "Breast", "Chicken Breast", "Fresh Chinese Cabbage", "Sesame Oil",
     "Sesame Seed", "Sesame Seeds", "Thighs",
+    # Same food as `韩式辣椒粉`; the Gamjatang note writes the Korean name in Latin.
+    "Gochugaru",
 }
 
 
@@ -166,7 +171,7 @@ def test_the_paths_are_inside_the_package_not_the_working_directory(
         "import os\n"
         "assert SYNONYMS_SOURCE.is_file() and STAPLES_SOURCE.is_file()\n"
         "assert len(load_synonyms()) >= 29, load_synonyms()\n"
-        "assert len(load_staples().staples) == 25\n"
+        "assert len(load_staples().staples) == 26\n"
         "print(os.getcwd())\n"
     )
     completed = subprocess.run(
@@ -230,8 +235,8 @@ def test_the_staples_list_is_nine_9s_specification_verbatim() -> None:
     lexicon = load_staples(STAPLES_SOURCE)
     assert tuple(lexicon.staples) != SPEC_STAPLES  # a frozenset has no order
     document = yaml.safe_load(STAPLES_SOURCE.read_text(encoding="utf-8"))
-    assert tuple(document["staples"]) == SPEC_STAPLES
-    assert len(lexicon.staples) == 25
+    assert tuple(document["staples"]) == SPEC_STAPLES + REVIEWED_STAPLE_ADDITIONS
+    assert len(lexicon.staples) == 26
     assert lexicon.class_suffixes == SPEC_CLASS_SUFFIXES
 
 
@@ -600,7 +605,7 @@ def test_every_staple_is_a_recipe_seasoning_or_a_pantry_condiment_class() -> Non
     seasonings = set(real_names_for("调料"))
     # `蒸鱼豉油` is the one Pantry Category `1.1c` row in 178 and the only
     # `staples` entry naming a real product rather than a bulk class.
-    exempt = {"米", "面粉", "淀粉", "料酒", "蚝油", "油", "盐", "糖", "蒸鱼豉油"}
+    exempt = {"米", "面粉", "淀粉", "料酒", "蚝油", "油", "盐", "糖", "蒸鱼豉油", "gochugaru"}
     unaccounted = {
         name for name in load_staples(STAPLES_SOURCE).staples
         if name not in seasonings and name not in exempt

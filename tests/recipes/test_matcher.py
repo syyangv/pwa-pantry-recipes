@@ -756,6 +756,26 @@ def test_调味酱油_links_the_steamed_fish_soy_sauce_row_before_the_staples_ti
         assert resolve(untouched, CATALOG, source="调料").match_method == "staples"
 
 
+def test_gochugaru_and_韩式辣椒粉_are_one_food_at_every_tier() -> None:
+    """The two spellings resolve identically: same tier, same Pantry Item (none today).
+
+    The committed catalog has no row for either, so both are the assumed-on-hand
+    staple; the shared synonym entry is what makes a future row reach both.
+    Plain `辣椒粉` is a different, unspecified product and is not folded in.
+    """
+    korean = resolve("韩式辣椒粉", CATALOG, source="调料")
+    latin = resolve("Gochugaru", CATALOG, source="调料")
+    assert (latin.match_method, latin.match_tier) == (korean.match_method, korean.match_tier)
+    assert latin.match_method == "staples"
+    assert latin.pantry_item_id is None and korean.pantry_item_id is None
+    assert matcher.SYNONYM_INDEX["gochugaru"] is matcher.SYNONYM_INDEX["韩式辣椒粉"]
+    assert "辣椒粉" not in matcher.SYNONYM_INDEX
+    # With a row present, both spellings reach it through tier 6.
+    synthetic = synthetic_catalog([(1, "Chung Jung One Gochugaru 1 Lb", "1.1c", "[]")])
+    for name in ("Gochugaru", "韩式辣椒粉"):
+        assert resolve(name, synthetic, source="调料").pantry_item_id == 1, name
+
+
 def test_tier_7_sees_the_product_core_and_not_the_frontmatter_bytes() -> None:
     """`🧄` reaches tier 7 as `蒜` through the parser, so emoji and bare agree."""
     emoji = resolve("🧄", CATALOG, source="调料")

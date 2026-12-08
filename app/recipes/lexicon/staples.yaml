@@ -66,6 +66,9 @@ staples:
   - 韩式辣椒粉
   - 新奥尔良腌料
   - 窑鸡粉
+  # Same food as `韩式辣椒粉` (see the synonym entry of that name), written by the
+  # Gamjatang note as `Gochugaru`; both must carry the same assumed-on-hand status.
+  - gochugaru
 class_suffixes: [酱油, 醋, 油, 粉, 酒, 汁, 酱, 盐, 糖]
 # Suffix exemptions from the class rule. `黄油` ends in `油` but is a bought
 # ingredient, not a cooking oil assumed on hand; without this it would be a
