@@ -776,6 +776,68 @@ def test_gochugaru_and_韩式辣椒粉_are_one_food_at_every_tier() -> None:
         assert resolve(name, synthetic, source="调料").pantry_item_id == 1, name
 
 
+def test_tier_7_does_not_assume_cream_or_sour_cream() -> None:
+    """`奶油` and `酸奶油` end in `油` but are dairy, never a cooking-oil class.
+
+    Two live false positives: `明太子意面` writes `材料: 奶油`, which the old
+    suffix rule reported as a probable mis-filed staple, and Triple Star
+    青酱蛋炒饭 writes `调料: 酸奶油/希腊酸奶（可选）`, whose parsed name `酸奶油`
+    the staples tier claimed as assumed on hand. They stay two separate foods:
+    neither is a synonym of the other and neither resolves to anything.
+    """
+    for source in ("调料", "材料"):
+        cream = resolve("奶油", CATALOG, source=source)
+        assert cream.match_method == "unresolved", source
+        assert cream.pantry_item_id is None, source
+        assert cream.misfiled_staple is False, source
+    sour = resolve("酸奶油/希腊酸奶（可选）", CATALOG, source="调料")
+    assert sour.parsed_name == "酸奶油"
+    assert (sour.match_method, sour.pantry_item_id) == ("unresolved", None)
+    # The exemption did not reach a real oil.
+    assert resolve("植物油", CATALOG, source="调料").match_method == "staples"
+
+
+def test_蒜瓣_is_the_garlic_staple_in_a_seasoning() -> None:
+    """`馄饨酱汁` writes `2 瓣蒜瓣，剁碎`; the name is `蒜瓣` and the jar is assumed.
+
+    The parsed name, not the raw value, is what the ladder sees, so the staple
+    line has to be spelled `蒜瓣`. From `材料` the same word is a mis-filed
+    staple, exactly as `蒜` is — the tier stays `调料`-only.
+    """
+    seasoning = resolve("2 瓣蒜瓣，剁碎", CATALOG, source="调料")
+    assert seasoning.parsed_name == "蒜瓣"
+    assert (seasoning.match_method, seasoning.match_tier) == ("staples", 7)
+    assert seasoning.pantry_item_id is None
+    ingredient = resolve("蒜瓣", CATALOG, source="材料")
+    assert ingredient.match_method == "unresolved"
+    assert ingredient.misfiled_staple is True
+
+
+def test_欧芹_and_parsley_adopt_one_row_and_never_cilantro() -> None:
+    """One herb, two spellings, one bought row — and cilantro is a different herb.
+
+    `烤龙虾尾 雪蟹` / `酥皮浓汤` write `Parsley` in `调料`; Triple Star
+    青酱蛋炒饭 writes `欧芹` in `材料`. With a parsley row in the catalog both
+    spellings adopt it (through different tiers — the Latin name is also a whole
+    token of the row's core). `香菜` is not in that entry and can only be the
+    staple, never the parsley row.
+    """
+    herbs = synthetic_catalog(
+        [
+            (1, "Fresh Parsley 1 bunch", "1.1", "[]"),
+            (2, "Cilantro 1 bunch", "1.1", "[]"),
+        ]
+    )
+    latin = resolve("Parsley", herbs, source="调料")
+    chinese = resolve("欧芹 100g", herbs, source="材料")
+    assert latin.pantry_item_id == chinese.pantry_item_id == 1
+    assert latin.candidate_ids == chinese.candidate_ids == (1,)
+    assert resolve("香菜", herbs, source="材料").pantry_item_id is None
+    cilantro = resolve("香菜", herbs, source="调料")
+    assert cilantro.pantry_item_id is None
+    assert cilantro.match_method == "staples", "cilantro stays its own staple"
+
+
 def test_tier_7_sees_the_product_core_and_not_the_frontmatter_bytes() -> None:
     """`🧄` reaches tier 7 as `蒜` through the parser, so emoji and bare agree."""
     emoji = resolve("🧄", CATALOG, source="调料")

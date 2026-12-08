@@ -168,6 +168,17 @@ synonyms:
   - canonical: Basil
     match: [香料, 罗勒]
     families: ["1.1", "1.2"]
+  # `欧芹` (parsley) and English `Parsley` are one food: 烤龙虾尾 雪蟹 and 酥皮浓汤
+  # write `Parsley`, Triple Star 青酱蛋炒饭 writes `欧芹`, and one bought row must
+  # serve all three. `香菜` (cilantro) is a DIFFERENT herb and is deliberately not
+  # in this entry — folding it in would substitute one herb for another in the
+  # one recipe that writes both. The catalog holds no parsley row today, so the
+  # entry is unreachable on the committed snapshot; it becomes an identity the
+  # moment one is bought, and until then both spellings stay `unresolved` rather
+  # than being guessed at.
+  - canonical: 欧芹
+    match: [Parsley]
+    families: ["1.1", "1.2"]
   # The catalog spells Perilla as one segment, 韩国紫苏叶. List the whole
   # segment rather than allowing 紫苏叶 to match arbitrary substrings.
   - canonical: 韩国紫苏叶
@@ -196,7 +207,7 @@ synonyms:
   # reachable through tier 6, and an entry is what makes the two guards
   # demonstrable on the real catalog rather than only on a synthetic one.
   - canonical: Garlic
-    match: [蒜, 蒜蓉]
+    match: [蒜, 蒜蓉, 蒜瓣]
     families: ["1.1", "1.2"]
   # `芝麻` (the seed) and `芝麻油` (the oil) are **two foods**, and merging them
   # was a real false positive: the seed's row (`Wang 熟白芝麻`, #253) is a

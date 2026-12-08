@@ -69,14 +69,14 @@ SPEC_STAPLES: Final[tuple[str, ...]] = (
     "蚝油", "蒸鱼豉油", "韩式辣椒粉", "新奥尔良腌料", "窑鸡粉",
 )
 #: Staples added after §9.9, each reviewed, appended in order after the spec rows.
-REVIEWED_STAPLE_ADDITIONS: Final[tuple[str, ...]] = ("gochugaru",)
+REVIEWED_STAPLE_ADDITIONS: Final[tuple[str, ...]] = ("gochugaru", "蒜瓣")
 #: Synonym entries without an allowed row in the committed catalog. Pinning
 #: the set makes a family-code change that affects reachability visible.
 #: The snapshot predates the fresh Mushroom Medley (#203).
 REVIEWED_UNREACHABLE_ENTRIES: Final[tuple[str, ...]] = (
     "Arugula", "Baby Chinese Cabbage", "Basil", "Black Fungus", "Cabbage",
     "Chicken Thigh", "focaccia", "Ginger", "Lemon", "Lime", "Mushroom", "Potato", "米饭",
-    "韩式辣椒粉",
+    "韩式辣椒粉", "欧芹",
     "Sesame Oil", "Shiitake", "Shishito", "Stracciatella", "Sweet Potato", "Tomato",
 )
 #: §9.9's `class_suffixes`, verbatim.
@@ -105,6 +105,8 @@ REVIEWED_LATIN_NAMES: Final = SPEC_LATIN_NAMES | {
     "Sesame Seed", "Sesame Seeds", "Thighs",
     # Same food as `韩式辣椒粉`; the Gamjatang note writes the Korean name in Latin.
     "Gochugaru",
+    # Same food as `欧芹`; two notes write the herb in Latin (烤龙虾尾 雪蟹, 酥皮浓汤).
+    "Parsley",
 }
 
 
@@ -123,6 +125,28 @@ def test_perilla_uses_the_catalog_spelling_and_herb_families() -> None:
     assert SYNONYM_INDEX["苏子叶"] is entry
     assert entry.names == ("韩国紫苏叶", "紫苏叶", "苏子叶")
     assert entry.families == ("1.1", "1.2")
+
+
+def test_欧芹_and_parsley_are_one_entry_and_cilantro_is_not_in_it() -> None:
+    """One herb, two spellings; cilantro stays a different food.
+
+    `烤龙虾尾 雪蟹` and `酥皮浓汤` write `Parsley` in `调料`, and Triple Star
+    青酱蛋炒饭 writes `欧芹` in `材料` — one bought row must serve all three, so
+    the two spellings have to be the same entry. The lookup is folded, so the
+    capitalised spelling reaches the same object.
+
+    `香菜` (cilantro) is deliberately outside the entry: the same Triple Star
+    note writes both herbs, and folding them would let one herb satisfy the
+    other's slot. It stays its own staple and its own chip.
+    """
+    entry = SYNONYM_INDEX["欧芹"]
+    assert SYNONYM_INDEX["parsley"] is entry
+    assert entry.canonical == "欧芹"
+    assert entry.names == ("欧芹", "Parsley")
+    assert entry.families == ("1.1", "1.2")
+    assert "香菜" not in SYNONYM_INDEX
+    assert "香菜" not in entry.names
+    assert SYNONYM_INDEX.get("cilantro") is None
 
 
 def _write_synonyms(directory: Path, body: str) -> Path:
@@ -171,7 +195,7 @@ def test_the_paths_are_inside_the_package_not_the_working_directory(
         "import os\n"
         "assert SYNONYMS_SOURCE.is_file() and STAPLES_SOURCE.is_file()\n"
         "assert len(load_synonyms()) >= 29, load_synonyms()\n"
-        "assert len(load_staples().staples) == 26\n"
+        "assert len(load_staples().staples) == 27\n"
         "print(os.getcwd())\n"
     )
     completed = subprocess.run(
@@ -225,7 +249,7 @@ def test_the_loaded_lexicons_are_the_files_and_nothing_else() -> None:
 
 
 def test_the_staples_list_is_nine_9s_specification_verbatim() -> None:
-    """25 rows, §9.9's list, §9.9's order, and §9.9's nine class suffixes.
+    """27 rows, §9.9's list, §9.9's order, and §9.9's nine class suffixes.
 
     Pinned by value because the empirical claim attached to this file — that
     `调料` coverage goes from ~5% to ~90% because Pantry Category `1.1c` has one
@@ -236,7 +260,7 @@ def test_the_staples_list_is_nine_9s_specification_verbatim() -> None:
     assert tuple(lexicon.staples) != SPEC_STAPLES  # a frozenset has no order
     document = yaml.safe_load(STAPLES_SOURCE.read_text(encoding="utf-8"))
     assert tuple(document["staples"]) == SPEC_STAPLES + REVIEWED_STAPLE_ADDITIONS
-    assert len(lexicon.staples) == 26
+    assert len(lexicon.staples) == 27
     assert lexicon.class_suffixes == SPEC_CLASS_SUFFIXES
 
 
@@ -255,6 +279,26 @@ def test_butter_is_excluded_from_the_oil_class_rule() -> None:
         assert lexicon.is_staple(name) is True, name
 
 
+def test_cream_is_excluded_from_the_oil_class_rule_and_stays_three_foods() -> None:
+    """`奶油` / `酸奶油` / `淡奶油` end in `油`; none of them is a cooking oil.
+
+    One suffix exemption covers all three spellings, and it is an exemption only:
+    cream, sour cream and light cream remain three separate foods with **no**
+    synonym entry between them. `明太子意面` writes `材料: 奶油`, and the old
+    suffix rule reported it as a probable mis-filed staple; Triple Star 青酱蛋炒饭
+    writes `调料: 酸奶油/…`, which the staples tier used to claim as assumed on
+    hand. Both were false positives about a dairy product.
+    """
+    lexicon = load_staples(STAPLES_SOURCE)
+    for name in ("奶油", "酸奶油", "淡奶油"):
+        assert lexicon.is_staple(name) is False, name
+    # The exemption is narrow: a real oil that ends in 油 is still a staple.
+    for name in ("油", "植物油", "橄榄油", "芝麻油", "香油"):
+        assert lexicon.is_staple(name) is True, name
+    for name in ("奶油", "酸奶油", "淡奶油"):
+        assert name not in SYNONYM_INDEX, name
+
+
 def test_the_class_suffix_rule_reaches_what_the_spec_lists() -> None:
     """`X酱油 → 酱油` and its eight siblings, on the real `调料` values."""
     lexicon = load_staples(STAPLES_SOURCE)
@@ -270,6 +314,26 @@ def test_the_class_suffix_rule_reaches_what_the_spec_lists() -> None:
     # Case and width folding, because the same name can be written either way.
     assert lexicon.is_staple("DASHI") is lexicon.is_staple("dashi") is True
     assert lexicon.is_staple("Ｄａｓｈｉ") is True
+
+
+def test_garlic_clove_is_the_garlic_staple_and_the_garlic_synonym() -> None:
+    """`蒜瓣` is the same food as `蒜`, in both files that have to say so.
+
+    The staples tier does not read `synonyms.yaml`, and the synonym tier does not
+    grant assumed-on-hand status, so one spelling of one food needs a line in
+    each: `馄饨酱汁` writes `2 瓣蒜瓣，剁碎`, whose parsed name is `蒜瓣`, and
+    without both the slot is an amber miss for a food the jar already holds.
+    """
+    lexicon = load_staples(STAPLES_SOURCE)
+    assert "蒜瓣" in lexicon.staples
+    assert lexicon.is_staple("蒜瓣") is True
+    assert lexicon.is_staple("蒜") is True
+    entry = SYNONYM_INDEX["蒜瓣"]
+    assert entry is SYNONYM_INDEX["蒜"]
+    assert entry.canonical == "Garlic"
+    assert "蒜瓣" in entry.match and "蒜蓉" in entry.match
+    # It is a second spelling of garlic, not a new class: the oil rule is untouched.
+    assert lexicon.is_staple("蒜油") is True, "蒜油 still ends in 油"
 
 
 def test_every_synonym_entry_is_complete_and_well_formed() -> None:
@@ -604,8 +668,14 @@ def test_every_staple_is_a_recipe_seasoning_or_a_pantry_condiment_class() -> Non
     """
     seasonings = set(real_names_for("调料"))
     # `蒸鱼豉油` is the one Pantry Category `1.1c` row in 178 and the only
-    # `staples` entry naming a real product rather than a bulk class.
-    exempt = {"米", "面粉", "淀粉", "料酒", "蚝油", "油", "盐", "糖", "蒸鱼豉油", "gochugaru"}
+    # `staples` entry naming a real product rather than a bulk class. `蒜瓣` is
+    # the same food as `蒜` and is written by the live-vault 馄饨酱汁 note (a
+    # second spelling of a staple already on the list), not by any note in the
+    # frozen 16-note corpus.
+    exempt = {
+        "米", "面粉", "淀粉", "料酒", "蚝油", "油", "盐", "糖", "蒸鱼豉油", "gochugaru",
+        "蒜瓣",
+    }
     unaccounted = {
         name for name in load_staples(STAPLES_SOURCE).staples
         if name not in seasonings and name not in exempt
