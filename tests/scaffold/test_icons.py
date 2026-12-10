@@ -208,10 +208,37 @@ def test_the_apple_touch_icon_is_opaque_and_full_bleed() -> None:
 def test_manifest_splash_colour_is_the_icon_background() -> None:
     # Chromium paints `background_color` behind the icon while the app launches,
     # so a splash that differs from the icon's own background shows a coloured
-    # square on a different colour. The icons' pixels and this literal move
-    # together or not at all.
+    # square on a different colour. This MEASURES the exported icons rather than
+    # comparing the manifest to a literal, so it fails from either side: an icon
+    # re-exported on another background, or a manifest edited off the icon's.
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-    assert manifest["background_color"].lower() == BACKGROUND_HEX
+    splash = bytes.fromhex(manifest["background_color"].lstrip("#")) + b"\xff"
+    monochrome = {
+        urlsplit(icon["src"]).path
+        for icon in manifest["icons"]
+        if icon.get("purpose") == "monochrome"
+    }
+    opaque = [
+        reference
+        for reference in _icon_references()
+        if urlsplit(reference).path not in monochrome
+    ]
+    assert len(opaque) == 4, opaque  # 192, 512, maskable, apple: all carry a background
+    for reference in opaque:
+        width, height, rows = _decode_rgba(_path_for(reference))
+        # The four corners plus the midpoint of each edge. Exact equality, no
+        # tolerance: the pipeline's border is one flat colour, and a tolerance
+        # wide enough to forgive a drift would also forgive the old #f4f4f6.
+        edge = (0, width // 2, width - 1)
+        samples = {(x, y) for x in edge for y in (0, height // 2, height - 1)} - {
+            (width // 2, height // 2)
+        }
+        measured = {(x, y): _pixel(rows, x, y) for x, y in samples}
+        wrong = {point: pixel for point, pixel in measured.items() if bytes(pixel) != splash}
+        assert not wrong, (
+            f"{reference} border is not the manifest background_color "
+            f"{manifest['background_color']}: {wrong}"
+        )
 
 
 def test_theme_colour_stays_tied_to_the_ui_surface_not_the_icon() -> None:
