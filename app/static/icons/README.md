@@ -6,6 +6,22 @@ The approved pan-and-egg artwork lives in
 approved composition byte for byte. Neither master is served by the app. The
 legacy pantry-jar generator does not produce these icons.
 
+**Background: light blue `#D6E9F8`** (was `#F4F4F6`, the app surface grey). The
+art is a flat-background raster, so the colour is changed by re-keying the master
+and re-deriving every export, never by hand-editing a PNG:
+
+```sh
+# Pillow + numpy in a throwaway venv; they are not project dependencies.
+python scripts/rebuild_install_icons.py --background '#D6E9F8'
+```
+
+The script is deterministic and a re-run with the same colour is a no-op. It
+leaves `icon-monochrome-512.png` alone, since that file has no background. The
+manifest's `background_color` (the launch splash) must equal the icon
+background; `test_icons.py` fails if they drift. `theme_color` and the
+`theme-color` meta stay `#f4f4f6` because they tint the browser chrome above the
+page and must match `--bg`, not the icon.
+
 | File | Size | Use |
 |---|---|---|
 | `icon-192.png` | 192×192 | Manifest `any` and HTML favicon |
@@ -16,7 +32,7 @@ legacy pantry-jar generator does not produce these icons.
 
 ## Composition and exports
 
-- **Regular:** Center the visible subject on an opaque, exact `#F4F4F6`
+- **Regular:** Center the visible subject on an opaque, exact `#D6E9F8`
   square. Its longest side should occupy about **78%** of the canvas, in
   line with Deals and Obsidian Daily. Keep the artwork's aspect ratio; the
   pan and egg are about **1.29:1**. The v0.7.13 Lanczos reframe measures

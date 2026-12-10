@@ -16,14 +16,15 @@ ICONS_DIR = STATIC_ROOT / "icons"
 MANIFEST_PATH = STATIC_ROOT / "manifest.webmanifest"
 INDEX_PATH = STATIC_ROOT / "index.html"
 MASTER = REPO_ROOT / "docs/assets/logo/recipe-pan-egg/icon-1024.png"
-MASTER_SHA256 = "c172c0850d2a38d00cef58bed07b1af22400605dd0f388865c6aa7e6d31901b2"
+MASTER_SHA256 = "3b5eb1923cd683b979b40c24a5258c43202d094bee568e5b35bab0f9179bea27"
 MASTER_V1_SHA256 = "534e064ff55ce43ece9729d8db337ad13a14eb36b8a5c448ca7e631033bbba32"
-BACKGROUND = bytes((244, 244, 246, 255))
+BACKGROUND_HEX = "#d6e9f8"  # light blue; the manifest splash colour must equal it
+BACKGROUND = bytes((*bytes.fromhex(BACKGROUND_HEX[1:]), 255))
 APPROVED_EXPORTS = {
-    "icon-180-apple.png": "84db0fd1af384f6e36c52d3420269af55e6ce97f763cb4d1c1fdafbecc3803c9",
-    "icon-192.png": "3c748d2efb651996eb7cbc6ff80ca5385a81958f4a251fddc097d5636eb05a69",
-    "icon-512.png": "6251a594179a228ef02c8e3248894290154c1402da97d1d0b9b25834ad26296b",
-    "icon-maskable-512.png": "f5be017c3ec1851cf512cfcc3f8abdf69bd2262a14b4f5a251240540bc9f24f8",
+    "icon-180-apple.png": "1c107753f54e317a78320172220cee64e339be03b9c919f8081a1bdc90b92f9e",
+    "icon-192.png": "4ad1df903b50e197035bf60562d0daaef07c391e00fac6a4e8fcd328ebe11534",
+    "icon-512.png": "e99c73cb76369c7624b3cb00ed46b5beeaa937eccac75780346d555a3c23f4da",
+    "icon-maskable-512.png": "42dc9b2cde55f2fc9a4b41de28b8df583689e04cc8bd4c4559a5e454845ec771",
     "icon-monochrome-512.png": "9d6df474cade07c08e9f1e4fd87859ae330f648aa65c6789d57224d9c8c4889f",
 }
 
@@ -202,6 +203,33 @@ def test_the_apple_touch_icon_is_opaque_and_full_bleed() -> None:
         for x, y in ((0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1))
     }
     assert len(corners) == 1, f"{href} is pre-rounded; iOS masks the corners itself"
+
+
+def test_manifest_splash_colour_is_the_icon_background() -> None:
+    # Chromium paints `background_color` behind the icon while the app launches,
+    # so a splash that differs from the icon's own background shows a coloured
+    # square on a different colour. The icons' pixels and this literal move
+    # together or not at all.
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    assert manifest["background_color"].lower() == BACKGROUND_HEX
+
+
+def test_theme_colour_stays_tied_to_the_ui_surface_not_the_icon() -> None:
+    # `theme_color` and the light `theme-color` meta tint the browser chrome
+    # above the page, so they must match the page surface (`--bg`), which is a
+    # separate decision from the icon background and was deliberately not moved.
+    tokens = (STATIC_ROOT / "css" / "tokens.css").read_text(encoding="utf-8")
+    surface = re.search(r"--bg:\s*(#[0-9a-fA-F]{6})", tokens)
+    assert surface is not None, "tokens.css declares no --bg"
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    light_meta = re.search(
+        r'<meta name="theme-color" content="(#[0-9a-fA-F]{6})"'
+        r' media="\(prefers-color-scheme: light\)">',
+        INDEX_PATH.read_text(encoding="utf-8"),
+    )
+    assert light_meta is not None, "index.html declares no light theme-color"
+    colours = (manifest["theme_color"], light_meta.group(1), surface.group(1))
+    assert len({colour.lower() for colour in colours}) == 1, colours
 
 
 def test_install_icon_references_use_the_version_token() -> None:
