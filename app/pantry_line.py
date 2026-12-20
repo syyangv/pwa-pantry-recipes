@@ -2,8 +2,9 @@
 """The canonical Pantry line grammar — parse vocabulary and the ingest writer.
 
 **One definition of a `Pantry.md` task line.** `pwa-obsidian-daily` and
-`pwa-pantry-recipes` both parse this note, and `amazon-orders` writes into it;
-each had grown its own copy of the same sixteen regular expressions, the same
+`pwa-pantry-recipes` both parse this note, and `amazon-orders` and
+`wholefoods-to-pantry` write into it. The original consumers had grown their
+own copies of the same sixteen regular expressions, the same
 emoji-date extraction, and the same per-unit money walk. The copies started
 byte-identical and had begun to drift, which is why this module exists: the
 grammar is shared, the inventory *semantics* are not.
@@ -233,6 +234,7 @@ def format_lines(
     added_date: str,
     price: str | None = None,
     qty: int = 1,
+    tag: str | None = None,
 ) -> list[str]:
     """The Pantry task lines for one ingested item (no trailing newline).
 
@@ -240,6 +242,9 @@ def format_lines(
 
         - [ ] Name 💵 $X.XX ➕ YYYY-MM-DD
           - [ ] 1/N ➕ YYYY-MM-DD    (only when qty > 1)
+
+    An optional single tag (SF or #SF) goes after the name and each unit
+    count. Whitespace is not permitted in a tag.
 
     ``➕`` is the added/delivery date and is the ONLY date written here: ``🛫``
     is the user's consumption-start date, set when they begin the item, and
@@ -256,13 +261,19 @@ def format_lines(
     if not isinstance(qty, int) or qty < 1:
         raise ValueError(f"invalid qty {qty!r}: expected integer >= 1")
     money = format_price(price)
+    tag_suffix = ""
+    if tag is not None:
+        normalized = "#" + tag.removeprefix("#")
+        if not TAG_RE.fullmatch(normalized):
+            raise ValueError(f"invalid tag {tag!r}: expected one tag without whitespace")
+        tag_suffix = f" {normalized}"
 
-    parent = f"- [ ] {name}"
+    parent = f"- [ ] {name}{tag_suffix}"
     if money is not None:
         parent += f" 💵 {money}"
     lines = [f"{parent} ➕ {added_date}"]
     if qty > 1:
-        lines += [f"  - [ ] {n}/{qty} ➕ {added_date}" for n in range(1, qty + 1)]
+        lines += [f"  - [ ] {n}/{qty}{tag_suffix} ➕ {added_date}" for n in range(1, qty + 1)]
     return lines
 
 
@@ -273,10 +284,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--delivery-date", required=True, help="YYYY-MM-DD (becomes ➕)")
     parser.add_argument("--price", default=None, help="effective per-unit price, e.g. $7.49")
     parser.add_argument("--qty", type=int, default=1)
+    parser.add_argument("--tag", help="one optional Pantry tag, e.g. #SF or SF")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     try:
         lines = format_lines(
-            args.item_name, args.delivery_date, price=args.price, qty=args.qty
+            args.item_name, args.delivery_date, price=args.price, qty=args.qty, tag=args.tag
         )
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
