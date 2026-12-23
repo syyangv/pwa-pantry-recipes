@@ -438,6 +438,37 @@ def test_morel_names_resolve_to_dried_morels_with_or_without_stock(raw: str) -> 
         assert stocked.match_method == "synonym"
 
 
+def test_sliced_black_dried_shiitake_is_the_shiitake_entry() -> None:
+    """`切片黑香菇干` is 香菇 (#965): one food, so one synonym entry.
+
+    The live catalog row is `Dynasty Shiitake 切片黑香菇干 1 盎司` (family `2`).
+    Tier 5 already reaches it by equality, but that is the row's spelling, not
+    the food's identity: only an entry name lets the slot reach the other
+    Shiitake rows, in both directions, with the family guard on.
+    """
+    assert matcher.SYNONYM_INDEX["切片黑香菇干"] is matcher.SYNONYM_INDEX["香菇"]
+
+
+def test_sliced_dried_shiitake_slot_reaches_a_fresh_shiitake_row() -> None:
+    fresh = synthetic_catalog([(1, "Organic 香菇 8 盎司", "1.1", "[]")])
+    result = resolve("切片黑香菇干", fresh)
+    assert (result.match_method, result.match_tier, result.pantry_item_id) == (
+        "synonym", 6, 1
+    )
+
+
+def test_shiitake_slot_reaches_a_dried_row_that_never_says_shiitake() -> None:
+    dried = synthetic_catalog([(269, "Dynasty 切片黑香菇干 1 盎司", "2", "[]")])
+    for raw in ("香菇", "切片黑香菇干"):
+        assert resolve(raw, dried).pantry_item_id == 269, raw
+
+
+def test_dried_shiitake_alias_keeps_the_category_family_guard() -> None:
+    """The alias widens the spelling, not the allowlist (family `4` is a snack)."""
+    snack = synthetic_catalog([(1, "Dynasty 切片黑香菇干 脆片 1 盎司", "4", "[]")])
+    assert resolve("香菇", snack).pantry_item_id is None
+
+
 @pytest.mark.parametrize("raw", ["clam", "clams", "CLAMS", "蛤蜊肉"])
 def test_clam_synonyms_reach_the_frozen_clam_meat_row(raw: str) -> None:
     result = resolve(raw, CATALOG)

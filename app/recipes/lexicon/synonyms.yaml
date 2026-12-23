@@ -101,7 +101,7 @@ synonyms:
     families: ["1.2"]
   # --- fungi and roots ----------------------------------------------------
   - canonical: Shiitake
-    match: [香菇, 冬菇, 花菇, "Shiitake Mushroom"]
+    match: [香菇, 冬菇, 花菇, "Shiitake Mushroom", 切片黑香菇干]
     families: ["1.1", "1.2", "1.2d", "2"]
   - canonical: Morel
     match: [羊肚菌, Morels]
